@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-title-key="optionsTabTitle">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LookTwice</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="options.css">
+<script type="module" src="options.js"></script>
+</head>
+<body>
+<main>
+  <h1 data-i18n="optionsTabTitle"></h1>
+
+  <section>
+    <h2 data-i18n="exceptionsHeading"></h2>
+    <ul class="rows" id="exceptions"></ul>
+    <p class="muted" id="exceptions-empty" data-i18n="exceptionsEmpty" hidden></p>
+  </section>
+
+  <section>
+    <h2 data-i18n="listHeading"></h2>
+    <dl class="facts">
+      <dt data-i18n="listSource"></dt><dd id="list-source"></dd>
+      <dt data-i18n="listCount"></dt><dd id="list-count"></dd>
+      <dt data-i18n="listUpdated"></dt><dd id="list-updated"></dd>
+      <dt data-i18n="listChecked"></dt><dd id="list-checked"></dd>
+    </dl>
+    <p class="muted small" id="list-status"></p>
+    <div class="row-actions">
+      <button class="outline" id="check" data-i18n="checkNow"></button>
+      <p class="small" id="check-result" role="status"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i18n="privacyHeading"></h2>
+    <p class="muted" data-i18n="privacyText"></p>
+    <p id="privacy-link"></p>
+  </section>
+</main>
+</body>
+</html>

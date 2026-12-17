@@ -1,0 +1,17 @@
+body { min-height: 100vh; display: flex; justify-content: center; padding: 12vh 24px 48px; }
+main { width: 100%; max-width: 540px; }
+.shield { display: block; margin-bottom: 20px; }
+.label { color: var(--red); font-weight: 600; font-size: 14px; letter-spacing: 0.02em; }
+h1 { font-size: 28px; line-height: 1.25; margin: 4px 0 12px; }
+.lead { color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 28px; }
+.confirm { margin-top: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.confirm p { overflow-wrap: anywhere; }
+.confirm .actions { margin-top: 12px; }
+.error { margin-top: 16px; color: var(--red); }
+details { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
+summary { cursor: pointer; font-weight: 600; width: fit-content; }
+.why { margin-top: 12px; display: grid; gap: 8px; }
+.why p { overflow-wrap: anywhere; }
+.check-intro { margin-top: 8px; }
+.checks { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; }
