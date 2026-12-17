@@ -1,0 +1,192 @@
+{
+ "_about": "Cases that extension/lib/address.js (unit tests) and tools/matching.py (tools/build_data.py) must both pass.",
+ "registrable": [
+  {
+   "host": "www.francescas.com",
+   "want": "francescas.com"
+  },
+  {
+   "host": "shop.example.co.uk",
+   "want": "example.co.uk"
+  },
+  {
+   "host": "my-shop.myshopify.com",
+   "want": "my-shop.myshopify.com"
+  },
+  {
+   "host": "a.b.github.io",
+   "want": "b.github.io"
+  },
+  {
+   "host": "co.uk",
+   "want": null
+  },
+  {
+   "host": "scam-a.test",
+   "want": "scam-a.test"
+  },
+  {
+   "host": "www.city.kawasaki.jp",
+   "want": "city.kawasaki.jp"
+  },
+  {
+   "host": "foo.bar.kawasaki.jp",
+   "want": "foo.bar.kawasaki.jp"
+  }
+ ],
+ "tokens": [
+  "francescas",
+  "francesca",
+  "coach",
+  "gap",
+  "ralphlauren",
+  "northface",
+  "thenorthface",
+  "nike",
+  "toyota",
+  "pandora",
+  "dyson"
+ ],
+ "officials": [
+  "francescas",
+  "ralphlauren",
+  "thenorthface",
+  "dyson",
+  "pandora"
+ ],
+ "address": [
+  {
+   "host": "francescasonlinesale.com",
+   "brands": [
+    "francescas"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "www.francescas.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "francescas.shop",
+   "brands": [
+    "francescas"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "singapore.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "coachella.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "toyotaofboston.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "coachoutlet.com",
+   "brands": [
+    "coach"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "ralph-lauren-outlet.store",
+   "brands": [
+    "ralphlauren"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "frrancescas.com",
+   "brands": [],
+   "lookalike": [
+    "francescas"
+   ]
+  },
+  {
+   "host": "francescsa.com",
+   "brands": [],
+   "lookalike": [
+    "francescas"
+   ]
+  },
+  {
+   "host": "francesca5.com",
+   "brands": [],
+   "lookalike": [
+    "francescas"
+   ]
+  },
+  {
+   "host": "xn--frncescas-11a.com",
+   "brands": [],
+   "lookalike": [
+    "francescas"
+   ]
+  },
+  {
+   "host": "nike-sale-2026.shop",
+   "brands": [
+    "nike"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "shop.francescas-outlet.com",
+   "brands": [
+    "francescas"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "pandoraus.com",
+   "brands": [
+    "pandora"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "dyson.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "thenorthfaceoutlet.com",
+   "brands": [
+    "thenorthface"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "francescas-sale.myshopify.com",
+   "brands": [
+    "francescas"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "gapinc.com",
+   "brands": [],
+   "lookalike": []
+  },
+  {
+   "host": "nikesale.co.uk",
+   "brands": [
+    "nike"
+   ],
+   "lookalike": []
+  },
+  {
+   "host": "normal-shop.test",
+   "brands": [],
+   "lookalike": []
+  }
+ ]
+}

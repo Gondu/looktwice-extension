@@ -1,0 +1,102 @@
+# Brands that fake shops copy, added by hand because Wikidata files them
+# under a parent company or a general category. One per line:
+#   Display name | official domains | extra name tokens (optional)
+# Domains must be the brand's own sites. Check each one before adding it.
+Francesca's | francescas.com | francesca
+Coach | coach.com coachoutlet.com
+Gap | gap.com gapfactory.com
+Old Navy | oldnavy.com
+Banana Republic | bananarepublic.com
+Athleta | athleta.com
+Pandora | pandora.net
+Le Creuset | lecreuset.com
+The North Face | thenorthface.com | northface
+Crocs | crocs.com
+Michael Kors | michaelkors.com
+Dyson | dyson.com
+Patagonia | patagonia.com
+Lululemon | lululemon.com
+Yeti | yeti.com
+Stanley | stanley1913.com
+Hoka | hoka.com
+Birkenstock | birkenstock.com
+Dr. Martens | drmartens.com
+UGG | ugg.com
+Skechers | skechers.com
+Clarks | clarks.com
+Ray-Ban | ray-ban.com
+Oakley | oakley.com
+Pottery Barn | potterybarn.com
+West Elm | westelm.com
+Williams Sonoma | williams-sonoma.com
+Crate & Barrel | crateandbarrel.com
+Anthropologie | anthropologie.com
+Free People | freepeople.com
+Urban Outfitters | urbanoutfitters.com
+J.Crew | jcrew.com
+Madewell | madewell.com
+Lands' End | landsend.com
+L.L.Bean | llbean.com
+Columbia Sportswear | columbia.com | columbia
+Arc'teryx | arcteryx.com
+Canada Goose | canadagoose.com
+Moncler | moncler.com
+Barbour | barbour.com
+Ralph Lauren | ralphlauren.com
+Tommy Hilfiger | tommy.com
+Calvin Klein | calvinklein.com calvinklein.us
+Levi's | levi.com
+Kate Spade | katespade.com
+Tory Burch | toryburch.com
+Longchamp | longchamp.com
+Fossil | fossil.com
+Swarovski | swarovski.com
+Tiffany & Co. | tiffany.com | tiffany
+Lego | lego.com
+KitchenAid | kitchenaid.com
+Vitamix | vitamix.com
+Ninja Kitchen | ninjakitchen.com
+Shark | sharkclean.com
+Weber | weber.com
+Traeger | traeger.com
+Solo Stove | solostove.com
+Bose | bose.com
+Sonos | sonos.com
+Beats | beatsbydre.com
+Apple | apple.com
+Samsung | samsung.com
+Nintendo | nintendo.com
+Sephora | sephora.com
+Ulta Beauty | ulta.com
+Bath & Body Works | bathandbodyworks.com
+Victoria's Secret | victoriassecret.com
+Lush | lush.com
+Glossier | glossier.com
+Fenty Beauty | fentybeauty.com
+Lenox | lenox.com
+Waterford | waterford.com
+Hallmark | hallmark.com
+Macy's | macys.com
+Nordstrom | nordstrom.com
+Kohl's | kohls.com
+JCPenney | jcpenney.com
+Bed Bath & Beyond | bedbathandbeyond.com
+Big Lots | biglots.com
+Joann | joann.com
+Party City | partycity.com
+Express | express.com
+Forever 21 | forever21.com
+Torrid | torrid.com
+Lane Bryant | lanebryant.com
+Christopher & Banks | christopherandbanks.com
+Tuesday Morning | tuesdaymorning.com
+Pier 1 | pier1.com
+Kirkland's | kirklands.com
+Hobby Lobby | hobbylobby.com
+Michaels | michaels.com
+Zumiez | zumiez.com
+Hot Topic | hottopic.com
+The Container Store | containerstore.com
+Hudson's Bay | thebay.com
+Billabong | billabong.com
+Volcom | volcom.com

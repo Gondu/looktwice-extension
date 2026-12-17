@@ -1,0 +1,17 @@
+# Brands, store chains and shops in consumer retail, with an official website.
+# Used by tools/build_data.py. Wikidata is CC0.
+SELECT ?item ?label ?site ?links WHERE {
+  { VALUES ?cls { wd:Q431289 wd:Q167270 wd:Q1618899 wd:Q1941779 wd:Q507619 wd:Q2549179 wd:Q4382945
+                  wd:Q55315112 wd:Q104817981 wd:Q111944788 wd:Q133459332 wd:Q2090555 wd:Q135409642
+                  wd:Q2049779 wd:Q76213285 wd:Q137183855 wd:Q726870 wd:Q18043413 }
+    ?item wdt:P31 ?cls . }
+  UNION
+  { VALUES ?ind { wd:Q126793 wd:Q484847 wd:Q11828862 wd:Q5915560 wd:Q12684 wd:Q11460 wd:Q3231404
+                  wd:Q161439 wd:Q2142903 wd:Q131207 wd:Q12752882 wd:Q607081 wd:Q1601153 wd:Q5422874
+                  wd:Q581105 wd:Q14745 wd:Q11990434 wd:Q56604188 wd:Q63346664 wd:Q2789106 wd:Q136954271
+                  wd:Q1065579 wd:Q161928 wd:Q467505 }
+    ?item wdt:P452 ?ind . }
+  ?item wdt:P856 ?site ;
+        wikibase:sitelinks ?links .
+  ?item rdfs:label ?label . FILTER(lang(?label) = "en")
+}
