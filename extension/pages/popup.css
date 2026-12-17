@@ -1,0 +1,11 @@
+body { width: 320px; }
+main { padding: 14px 16px 10px; }
+.brand { font-weight: 700; font-size: 13px; color: var(--muted); }
+.site { margin: 10px 0 14px; padding: 12px; border-radius: 10px; background: var(--panel); }
+.site.red { background: var(--red-bg); }
+.state { font-weight: 600; font-size: 16px; }
+.site.red .state { color: var(--red); }
+.host { font-size: 13px; overflow-wrap: anywhere; }
+.detail { margin-top: 6px; font-size: 13px; }
+footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+footer .quiet { padding: 4px; }

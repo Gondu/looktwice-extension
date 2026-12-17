@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-title-key="blockedTabTitle">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LookTwice</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="blocked.css">
+<script type="module" src="blocked.js"></script>
+</head>
+<body>
+<main id="main" hidden>
+  <img class="shield" src="../icons/shield.svg" alt="" width="48" height="48">
+  <p class="label" data-i18n="blockedLabel"></p>
+  <h1 data-i18n="blockedHeading"></h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="actions" id="actions">
+    <button class="primary" id="leave" data-i18n="leave"></button>
+    <button class="quiet" id="continue" data-i18n="continueAnyway"></button>
+  </div>
+
+  <div class="confirm" id="confirm" role="region" aria-live="polite" hidden>
+    <p id="confirm-text"></p>
+    <div class="actions">
+      <button class="outline" id="continue-yes" data-i18n="continueYes"></button>
+      <button class="quiet" id="continue-cancel" data-i18n="cancel"></button>
+    </div>
+  </div>
+  <p class="error" id="error" role="alert" hidden></p>
+
+  <details>
+    <summary data-i18n="whySummary"></summary>
+    <div class="why">
+      <p id="why-list"></p>
+      <p class="muted small" id="why-entry"></p>
+      <p class="check-intro" data-i18n="checkIntro"></p>
+      <ul class="checks" id="checks"></ul>
+      <p class="muted small" data-i18n="shareNote"></p>
+    </div>
+  </details>
+</main>
+
+<main id="invalid" hidden>
+  <img class="shield" src="../icons/shield.svg" alt="" width="48" height="48">
+  <h1 data-i18n="invalidHeading"></h1>
+  <p class="lead" data-i18n="invalidText"></p>
+  <div class="actions">
+    <button class="primary" id="leave-invalid" data-i18n="leave"></button>
+  </div>
+</main>
+</body>
+</html>

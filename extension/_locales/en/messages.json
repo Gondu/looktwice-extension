@@ -1,0 +1,258 @@
+{
+  "extName": {
+    "message": "LookTwice",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Warns you before you pay a fake online shop. Checks sites on your device and never sends the sites you visit anywhere.",
+    "description": "Store description"
+  },
+  "blockedTabTitle": {
+    "message": "Reported scam · LookTwice",
+    "description": "Warning page tab title"
+  },
+  "blockedLabel": {
+    "message": "Reported scam"
+  },
+  "blockedHeading": {
+    "message": "This site is on a scam list"
+  },
+  "blockedLead": {
+    "message": "LookTwice stopped $HOST$ before the page loaded.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "leave": {
+    "message": "Leave this site"
+  },
+  "continueAnyway": {
+    "message": "Continue anyway"
+  },
+  "continueConfirm": {
+    "message": "LookTwice will stop blocking $DOMAIN$ and remind you on each of its pages. You can undo this in LookTwice's settings.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "continueYes": {
+    "message": "Open the site anyway"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "whySummary": {
+    "message": "Why, and how to check"
+  },
+  "whyList": {
+    "message": "It's on $LIST$, a public list of fake shops and scam sites that LookTwice checks on your device.",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      }
+    }
+  },
+  "whyEntry": {
+    "message": "Matching list entry: $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "aboutList": {
+    "message": "About this list"
+  },
+  "checkIntro": {
+    "message": "Check it yourself:"
+  },
+  "checkSafeBrowsing": {
+    "message": "Google Safe Browsing"
+  },
+  "checkVirusTotal": {
+    "message": "VirusTotal"
+  },
+  "checkScamAdviser": {
+    "message": "ScamAdviser"
+  },
+  "checkBbb": {
+    "message": "BBB Scam Tracker"
+  },
+  "shareNote": {
+    "message": "Opening a link shares this address with that service."
+  },
+  "invalidHeading": {
+    "message": "This warning can't be shown"
+  },
+  "invalidText": {
+    "message": "LookTwice couldn't confirm which site was stopped, so it won't open it."
+  },
+  "continueFailed": {
+    "message": "Something went wrong. The site is still blocked."
+  },
+  "reminderContinued": {
+    "message": "Reminder: this site is on a scam list. You chose to continue."
+  },
+  "reminderHide": {
+    "message": "Hide reminder on this page"
+  },
+  "popupClear": {
+    "message": "No known problems found"
+  },
+  "popupClearDetail": {
+    "message": "This site isn't on LookTwice's scam list. That alone doesn't prove it's honest."
+  },
+  "popupListed": {
+    "message": "Reported scam"
+  },
+  "popupListedDetail": {
+    "message": "This site is on a scam list. Reload the page to see the warning."
+  },
+  "popupContinuedDetail": {
+    "message": "This site is on a scam list. You chose to continue; undo that in settings."
+  },
+  "popupBlockedDetail": {
+    "message": "LookTwice stopped this site before it loaded."
+  },
+  "popupUnsupported": {
+    "message": "Nothing to check here"
+  },
+  "popupUnsupportedDetail": {
+    "message": "LookTwice checks websites (http and https addresses)."
+  },
+  "listOk": {
+    "message": "Scam list: $COUNT$ sites, updated $AGE$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "age": {
+        "content": "$2"
+      }
+    }
+  },
+  "listMissing": {
+    "message": "Downloading the scam list…"
+  },
+  "listFailing": {
+    "message": "LookTwice couldn't download its scam list yet. It will try again."
+  },
+  "listStale": {
+    "message": "The scam list was last updated $AGE$. LookTwice keeps trying to update it.",
+    "placeholders": {
+      "age": {
+        "content": "$1"
+      }
+    }
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "optionsTabTitle": {
+    "message": "LookTwice settings"
+  },
+  "exceptionsHeading": {
+    "message": "Sites you chose to open anyway"
+  },
+  "exceptionsEmpty": {
+    "message": "None. Every reported site is blocked."
+  },
+  "exceptionsAdded": {
+    "message": "Added $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "blockAgain": {
+    "message": "Block again"
+  },
+  "blockAgainLabel": {
+    "message": "Block $DOMAIN$ again",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "listHeading": {
+    "message": "Scam list"
+  },
+  "listSource": {
+    "message": "Source"
+  },
+  "listCount": {
+    "message": "Sites on the list"
+  },
+  "listUpdated": {
+    "message": "List updated"
+  },
+  "listChecked": {
+    "message": "Last checked"
+  },
+  "never": {
+    "message": "Never"
+  },
+  "checkNow": {
+    "message": "Check now"
+  },
+  "checking": {
+    "message": "Checking…"
+  },
+  "check_updated": {
+    "message": "Updated to the newest list."
+  },
+  "check_unchanged": {
+    "message": "Already up to date."
+  },
+  "check_failed": {
+    "message": "Couldn't reach the list. LookTwice will try again later."
+  },
+  "check_rejected": {
+    "message": "The download didn't pass LookTwice's checks, so the current list was kept."
+  },
+  "check_held": {
+    "message": "The new list is very different from the current one. LookTwice will accept it if it's still the same in two days."
+  },
+  "privacyHeading": {
+    "message": "Privacy"
+  },
+  "privacyText": {
+    "message": "LookTwice checks sites on your device. Once a day it downloads the same public list everyone gets; like any download, the list's host sees your IP address. It never sends the sites you visit anywhere."
+  },
+  "privacyLink": {
+    "message": "Privacy policy"
+  },
+  "noticeTabTitle": {
+    "message": "LookTwice needs attention"
+  },
+  "notice_list_old_heading": {
+    "message": "LookTwice's scam list hasn't changed in 30 days"
+  },
+  "notice_list_old_text": {
+    "message": "Its publisher may have stopped updating it. LookTwice keeps blocking the sites it already knows, but new scam sites won't be added. Check the project page for a fix."
+  },
+  "notice_list_unreachable_heading": {
+    "message": "LookTwice couldn't download its scam list for 30 days"
+  },
+  "notice_list_unreachable_text": {
+    "message": "LookTwice keeps blocking the sites it already knows. Check your internet connection, or the project page if this continues."
+  },
+  "notice_access_lost_heading": {
+    "message": "LookTwice can't check sites right now"
+  },
+  "notice_access_lost_text": {
+    "message": "Its site access was limited, so it can't stop reported scam sites. In LookTwice's details, set Site access to “On all sites”."
+  },
+  "noticeOpenExtensions": {
+    "message": "Open LookTwice's details"
+  },
+  "noticeProject": {
+    "message": "Project page"
+  }
+}

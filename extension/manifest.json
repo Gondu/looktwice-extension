@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "LookTwice",
+  "description": "__MSG_extDescription__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "minimum_chrome_version": "130",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0k3ZwZJu56qatIc+wPy6DGOsAD9DsqxLwRe7eVU9nUx8hVVu4UFUlrmKQovdk+/S8mFmeOLkyn/6TyplSek2gYUA+U1dC/UNXF1UYuZD30HDybPSTN+8mwXgUcowk+zhuvE0ktrWwdrjC6uFfmE6tEZ/4UTEI6B/rV3FkAXRTAuyckhYk65yk63bGV/8q6SbYXt7o1yS8qYhNkdMdHwdAsirN0dQNTNvKys+QE+h9r+MWQSTH6Fj15ocmJB/oPfvd8T8y5AAP4nYu/8eHPi9GfSCnOE2D3yORyu2j234KcoBW+YQy7iBwBbmAM526xlYjkNZxYWqm/4TbTARWoFKSwIDAQAB",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "LookTwice",
+    "default_popup": "pages/popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_ui": {
+    "page": "pages/options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "declarativeNetRequestWithHostAccess",
+    "storage",
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "pages/blocked.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "externally_connectable": {
+    "ids": [],
+    "matches": []
+  },
+  "incognito": "spanning",
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://raw.githubusercontent.com https://cdn.jsdelivr.net https://codeberg.org https://gitlab.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+  }
+}
