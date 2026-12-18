@@ -63,6 +63,7 @@ class Browser:
         self._w = cmd_w
         self._r = res_r
         self._lock = threading.Lock()
+        self._write_lock = threading.Lock()  # a large message takes several writes; keep them together
         self._next_id = 0
         self._pending = {}
         self._events = []
@@ -130,9 +131,10 @@ class Browser:
         if session:
             payload['sessionId'] = session
         data = json.dumps(payload).encode() + b'\0'
-        while data:
-            n = os.write(self._w, data)
-            data = data[n:]
+        with self._write_lock:
+            while data:
+                n = os.write(self._w, data)
+                data = data[n:]
         if not slot[0].wait(timeout):
             raise CDPError('timed out: ' + method)
         msg = slot[1]
@@ -201,9 +203,10 @@ class Browser:
 class Page:
     """A tab, attached with a flat session."""
 
-    def __init__(self, browser, url='about:blank'):
+    def __init__(self, browser, url='about:blank', context=None):
         self.b = browser
-        self.target_id = browser.send('Target.createTarget', {'url': 'about:blank'})['targetId']
+        params = {'url': 'about:blank', **({'browserContextId': context} if context else {})}
+        self.target_id = browser.send('Target.createTarget', params)['targetId']
         self.session = browser.send('Target.attachToTarget',
                                     {'targetId': self.target_id, 'flatten': True})['sessionId']
         self.send('Page.enable')
@@ -285,16 +288,19 @@ class Page:
 
     def click(self, text, timeout=5):
         deadline = time.time() + timeout
-        node = None
-        while time.time() < deadline:
+        quad = None
+        while quad is None:
             node = self.find_button(text)
-            if node:
-                break
+            try:
+                if node:
+                    self.send('DOM.scrollIntoViewIfNeeded', {'nodeId': node})
+                    quad = self.send('DOM.getBoxModel', {'nodeId': node})['model']['content']
+                    break
+            except CDPError:
+                pass  # there, but not on screen yet
+            if time.time() > deadline:
+                raise CDPError('no visible button %r' % text)
             time.sleep(0.1)
-        if not node:
-            raise CDPError('no button %r' % text)
-        self.send('DOM.scrollIntoViewIfNeeded', {'nodeId': node})
-        quad = self.send('DOM.getBoxModel', {'nodeId': node})['model']['content']
         x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4
         y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4
         for kind in ('mousePressed', 'mouseReleased'):

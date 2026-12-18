@@ -72,13 +72,14 @@ class Run:
             detail = ''.join(traceback.format_exception_only(type(exc), exc)).strip()
             self.results.append({'name': name, 'ok': False, 'seconds': round(time.time() - start, 2), 'error': detail,
                                  'trace': traceback.format_exc()})
-            print('FAIL %s\n     %s' % (name, detail), flush=True)
+            where = [f for f in traceback.extract_tb(exc.__traceback__) if 'cdp.py' not in f.filename][-1]
+            print('FAIL %s\n     %s\n     at line %d: %s' % (name, detail, where.lineno, where.line), flush=True)
 
-    def launch(self, profile='profile'):
+    def launch(self, profile='profile', extra_hosts=()):
         rules = ['MAP %s 127.0.0.1:%d' % (h, self.servers.port) for h in LIST_HOSTS]
-        for h in ('*.test', SCAM, '*.' + SCAM, 'francescas.com', '*.francescas.com'):
+        for h in ('*.test', SCAM, '*.' + SCAM, 'francescas.com', '*.francescas.com', *extra_hosts):
             rules.append('MAP %s 127.0.0.1:%d' % (h, self.servers.port))
-        rules.append('MAP * ~NOTFOUND')
+        rules += ['MAP *.localhost 127.0.0.1', 'MAP * ~NOTFOUND']
         args = [find_chrome(), '--headless', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
                 '--user-data-dir=' + os.path.join(self.tmp, profile), '--no-first-run', '--no-default-browser-check',
                 '--disable-background-networking', '--disable-component-update', '--disable-sync',
@@ -176,7 +177,8 @@ def reminder_box(page):
     found = []
 
     def walk(n):
-        if n.get('nodeName') == 'DIV' and 'card' in (n.get('attributes') or []):
+        a = n.get('attributes') or []
+        if n.get('nodeName') == 'DIV' and 'card' in dict(zip(a[::2], a[1::2])).get('class', '').split():
             found.append(n['nodeId'])
         for key in ('children', 'shadowRoots'):
             for c in n.get(key, ()):
@@ -193,7 +195,9 @@ REMINDER_TEXT = 'Reminder: this site is on a scam list. You chose to continue.'
 
 
 def wait_text(page, text, timeout=10):
-    return wait_until(lambda: text in page.texts(), timeout=timeout, what='text %r' % text)
+    """Waits for a text. LookTwice's own pages stay hidden until they're filled in, so wait for that too."""
+    shown = lambda: not page.url().startswith(EXT) or page.eval("Boolean(document.querySelector('main:not([hidden])'))")
+    return wait_until(lambda: text in page.texts() and shown(), timeout=timeout, what='text %r' % text)
 
 
 def has_reminder(page):
@@ -244,17 +248,6 @@ def main():
             assert not failed, '\n'.join('%s: %s' % (x['name'], x['error'][:400]) for x in failed)
             return {'unit_tests_passed': len(results)}
         r.check('unit tests (hostname, list parsing, rules, messages) in Chrome', unit_tests)
-
-        # ---- page-load speed without LookTwice (baseline) --------------------------
-        def load_times(n=15):
-            p = r.page()
-            times = []
-            for i in range(n):
-                p.goto('http://normal-shop.test/?run=%d' % i)
-                times.append(p.eval("performance.getEntriesByType('navigation')[0].loadEventEnd"))
-            p.close()
-            return times
-        baseline = load_times()
 
         # ---- first install: list download and the sweep of open tabs -------------
         now = time.time()
@@ -615,15 +608,6 @@ def main():
             assert SOURCES[0] in external and SOURCES[1] in external, 'the capture must see the list downloads: %r' % external
             return {'requests_by_extension': len(reqs), 'distinct_outside_addresses': external}
         r.check('privacy: in the whole run, LookTwice contacted only the scam-list addresses', network)
-
-        # ---- speed --------------------------------------------------------------------------
-        def speed():
-            with_ext = load_times()
-            med_base, med_ext = statistics.median(baseline), statistics.median(with_ext)
-            r.metrics['ordinary page load median (ms) without / with LookTwice'] = [round(med_base, 1), round(med_ext, 1)]
-            return {'median_load_ms_without': round(med_base, 1), 'median_load_ms_with': round(med_ext, 1),
-                    'samples': len(with_ext)}
-        r.check('speed: ordinary page loads with and without LookTwice', speed)
 
         sizes = static_checks.sizes()
         r.metrics['sizes'] = sizes

@@ -5,7 +5,9 @@ list hosts all resolve to this machine; every other name fails to resolve.
 No test ever reaches a real website.
 """
 import http.server
+import json
 import os
+import re
 import socket
 import ssl
 import subprocess
@@ -18,6 +20,11 @@ REPO = os.path.dirname(HERE)
 SITES = os.path.join(HERE, 'sites')
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
          '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain'}
+
+
+# Stand-ins for unlisted copies of francescas.com, all served from one folder.
+# Each test uses its own address, because LookTwice remembers flagged shops.
+COPYCAT = re.compile(r'(?:www\.)?francescas-?[a-z0-9-]+\.(?:com|shop)')
 
 
 class ListHost:
@@ -35,6 +42,7 @@ class Servers:
         self.requests = []
         self.lock = threading.Lock()
         self.lists = {}
+        self.registries = {}  # host -> {domain: registration date}
         cert, key = os.path.join(tmpdir, 'cert.pem'), os.path.join(tmpdir, 'key.pem')
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key,
                         '-out', cert, '-days', '2', '-subj', '/CN=looktwice-test'],
@@ -70,6 +78,8 @@ class Servers:
                                              'headers': dict(self.headers), 'time': time.time()})
                 if host in servers.lists:
                     self._list(host)
+                elif host in servers.registries:
+                    self._registry(servers.registries[host], path)
                 else:
                     self._site(host, path)
 
@@ -100,11 +110,21 @@ class Servers:
                 headers = [('ETag', state.etag)] if state.etag else []
                 self._send(200, state.body, 'text/plain; charset=utf-8', headers)
 
+            def _registry(self, dates, path):
+                domain = path.rsplit('/', 1)[-1]
+                if domain not in dates:
+                    return self._send(404, b'{}', 'application/rdap+json')
+                body = json.dumps({'objectClassName': 'domain', 'ldhName': domain.upper(),
+                                   'events': [{'eventAction': 'registration', 'eventDate': dates[domain]}]})
+                # Real registries allow requests from any page.
+                self._send(200, body.encode(), 'application/rdap+json', [('Access-Control-Allow-Origin', '*')])
+
             def _site(self, host, path):
                 if host == 'unit.test':
                     root, rel = REPO, path.lstrip('/')
                 else:
-                    root = os.path.join(SITES, host if os.path.isdir(os.path.join(SITES, host)) else '_default')
+                    folder = host if os.path.isdir(os.path.join(SITES, host)) else '_copycat' if COPYCAT.fullmatch(host) else '_default'
+                    root = os.path.join(SITES, folder)
                     rel = path.strip('/') or 'index'
                     if not os.path.splitext(rel)[1]:
                         rel += '.html'

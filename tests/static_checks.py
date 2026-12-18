@@ -85,6 +85,31 @@ def config_sources():
     return re.findall(r"'(https://[^']+)'", block)
 
 
+DATA = os.path.join(EXT, 'data') + os.sep
+DATA_LINE = re.compile(r'export const ([A-Z_]+) = \(\) => ("(?:[^"\\]|\\.)*");')
+
+
+def data_text(name):
+    """{export: text} of a data file, which may hold only comments and text."""
+    out = {}
+    for line in read(os.path.join(DATA, name)).splitlines():
+        if line.startswith('//') or not line:
+            continue
+        m = DATA_LINE.fullmatch(line)
+        if not m:
+            raise ValueError('%s holds something other than text' % name)
+        out[m.group(1)] = json.loads(m.group(2))
+    return out
+
+
+def registry_hosts():
+    servers = [line.split(' ')[0] for line in data_text('rdap.js')['RDAP_SERVERS'].split('\n')]
+    bad = [u for u in servers if not re.fullmatch(r'https://[a-z0-9.-]+/[A-Za-z0-9._/-]*', u) and not re.fullmatch(r'https://[a-z0-9.-]+/', u)]
+    if bad:
+        raise ValueError('odd registry addresses: %r' % bad[:3])
+    return {urlsplit(u).hostname for u in servers}
+
+
 def check_manifest():
     m = manifest()
     problems = []
@@ -98,8 +123,8 @@ def check_manifest():
         problems.append('optional permissions are not expected')
     if m.get('externally_connectable') != {'ids': [], 'matches': []}:
         problems.append('externally_connectable must block every web page and extension')
-    if m.get('content_scripts'):
-        problems.append('no content script may run on every site in milestone 1')
+    if m.get('content_scripts') != [{'matches': EXPECTED_HOSTS, 'js': ['content/check.js'], 'run_at': 'document_start', 'all_frames': False}]:
+        problems.append('only content/check.js may run on every site, in the top frame')
     war = m.get('web_accessible_resources')
     if war != [{'resources': ['pages/blocked.html'], 'matches': ['<all_urls>'], 'use_dynamic_url': True}]:
         problems.append('web_accessible_resources must be only the warning page, with use_dynamic_url')
@@ -119,9 +144,9 @@ def check_manifest():
     for k, v in expected.items():
         if directives.get(k) != v:
             problems.append('CSP %s must be %s' % (k, ' '.join(v)))
-    hosts = sorted('https://' + urlsplit(u).hostname for u in config_sources())
-    if sorted(directives.get('connect-src', [])) != hosts:
-        problems.append('CSP connect-src %r must equal the list hosts %r' % (directives.get('connect-src'), hosts))
+    hosts = {'https://' + urlsplit(u).hostname for u in config_sources()} | {'https://' + h for h in registry_hosts()}
+    if sorted(directives.get('connect-src', [])) != sorted(hosts):
+        problems.append('CSP connect-src must equal the list hosts plus the domain registries in data/rdap.js')
     if 'unsafe' in csp or 'http:' in csp.replace('https:', ''):
         problems.append('CSP must not allow unsafe sources or plain http')
     if not re.fullmatch(r'[A-Za-z0-9+/=]{300,}', m.get('key', '')):
@@ -132,6 +157,12 @@ def check_manifest():
 def check_code_rules():
     problems = []
     for path in files('.js'):
+        if path.startswith(DATA):
+            try:
+                data_text(os.path.basename(path))
+            except ValueError as err:
+                problems.append(str(err))
+            continue
         code = strip_comments(read(path))
         for pattern, name in FORBIDDEN:
             if re.search(pattern, code):
@@ -142,9 +173,13 @@ def check_code_rules():
             url = re.sub(r'\$\{.*$', '', url)
             if not any(p.search(url) for p in URL_ALLOWED):
                 problems.append('%s contains an unexpected address: %s' % (rel(path), url))
-    content = read(os.path.join(EXT, 'content', 'reminder.js'))
-    if re.search(r'\bfetch\b|\.src\s*=|createElement\([\'"](?:script|iframe|img|link)', content):
-        problems.append('the reminder script must not load anything')
+    if len(re.findall(r'\bfetch\s*\(', strip_comments(read(os.path.join(EXT, 'background.js'))))) != 1:
+        problems.append('background.js must have exactly one fetch, shared by every download')
+    for path in files('.js'):
+        if os.sep + 'content' + os.sep in path and re.search(
+                r'\bfetch\b|\.src\s*=|\.href\s*=|(?:createElement|make|el)\(\s*[\'"](?:script|iframe|img|link|form|object|embed)',
+                strip_comments(read(path))):
+            problems.append('%s must not load anything' % rel(path))
     for path in files('.html'):
         html = read(path)
         if re.search(r'<script(?![^>]*\bsrc=)[^>]*>', html, re.I):
@@ -172,7 +207,7 @@ def check_files():
             if os.path.splitext(n)[1] not in ALLOWED_FILE_TYPES:
                 problems.append('unexpected file type: %s' % rel(os.path.join(root, n)))
     for root, dirs, names in os.walk(REPO):
-        dirs[:] = [d for d in dirs if d != '.git']
+        dirs[:] = [d for d in dirs if d not in ('.git', '.cache', '__pycache__')]
         for n in names:
             p = os.path.join(root, n)
             if n.endswith(('.pem', '.key', '.crx', '.p12')):
@@ -195,8 +230,9 @@ def message_keys():
 def check_text_keys():
     keys = message_keys()
     used = set()
+    quoted = set()
     for path in files():
-        if not path.endswith(('.js', '.html', '.json')) or path.endswith('messages.json'):
+        if not path.endswith(('.js', '.html', '.json')) or path.endswith('messages.json') or path.startswith(DATA):
             continue
         text = strip_comments(read(path)) if path.endswith('.js') else read(path)
         used |= set(re.findall(r'__MSG_(\w+)__', text))
@@ -204,13 +240,13 @@ def check_text_keys():
         used |= set(re.findall(r'data-title-key="([\w-]+)"', text))
         used |= set(re.findall(r"\bt\('([\w-]+)'", text))
         used |= set(re.findall(r"getMessage\('([\w-]+)'", text))
-        used |= set(re.findall(r"'(popup[A-Z]\w*)'", text))
+        quoted |= set(re.findall(r"'(\w+)'", text))  # keys picked from a table
     for status in ('updated', 'unchanged', 'failed', 'rejected', 'held'):
         used.add('check_' + status)
     for reason in ('list_old', 'list_unreachable', 'access_lost'):
         used |= {'notice_%s_heading' % reason, 'notice_%s_text' % reason}
     missing = sorted(used - keys)
-    unused = sorted(keys - used)
+    unused = sorted(keys - used - quoted)
     problems = ['text key %r has characters Chrome refuses' % k for k in sorted(keys) if not re.fullmatch(r'[A-Za-z0-9_]+', k)]
     problems += ['missing text key: %s' % k for k in missing]
     problems += ['unused text key: %s' % k for k in unused]
@@ -225,17 +261,17 @@ def sizes():
             data = f.read()
         total += len(data)
         gz_total += len(gzip.compress(data, 9))
-    with open(os.path.join(EXT, 'content', 'reminder.js'), 'rb') as f:
-        injected = f.read()
+    scripts = {n: open(os.path.join(EXT, 'content', n), 'rb').read() for n in sorted(os.listdir(os.path.join(EXT, 'content')))}
+    gz = {n: len(gzip.compress(d, 9)) for n, d in scripts.items()}
     return {'extension_bytes': total, 'extension_gzip_bytes': gz_total,
-            'injected_bytes': len(injected), 'injected_gzip_bytes': len(gzip.compress(injected, 9))}
+            'injected_every_page_gzip_bytes': gz['check.js'], 'injected_flagged_site_gzip_bytes': sum(gz.values())}
 
 
 def check_sizes():
     s = sizes()
     problems = []
-    if s['injected_gzip_bytes'] > 15 * 1024:
-        problems.append('injected code is %d bytes compressed (limit 15 KB)' % s['injected_gzip_bytes'])
+    if s['injected_flagged_site_gzip_bytes'] > 15 * 1024:
+        problems.append('injected code is %d bytes compressed (limit 15 KB)' % s['injected_flagged_site_gzip_bytes'])
     if s['extension_bytes'] > 3 * 1024 * 1024:
         problems.append('extension is %d bytes (limit 3 MB with the list)' % s['extension_bytes'])
     return problems
