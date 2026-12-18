@@ -16,16 +16,45 @@ function hasExactKeys(msg, keys) {
   return own.length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(msg, k));
 }
 
+const isBool = (v) => typeof v === 'boolean';
+const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 10000;
+const FEATURES = {
+  payment: isBool,
+  cut: isBool,
+  claims: (v) => Array.isArray(v) && v.length <= 10 && v.every((c) => typeof c === 'string' && c.length <= 100),
+  discounts: isCount,
+  deep: isCount,
+  closing: isBool,
+  risky: isBool,
+  safe: isBool,
+  deadSocial: isCount,
+  phone: isBool,
+  street: isBool,
+  company: isBool,
+  webmail: isBool,
+};
+const isFeatures = (v) => isObj(v) && hasExactKeys(v, Object.keys(FEATURES))
+  && Object.entries(FEATURES).every(([key, check]) => check(v[key]));
+
 // type -> [allowed senders, field checks]
 const SCHEMAS = {
   'blocked:info': [['blocked'], { token: (v) => typeof v === 'string' && TOKEN.test(v), url: isUrl }],
   'blocked:continue': [['blocked'], { token: (v) => typeof v === 'string' && TOKEN.test(v), url: isUrl }],
-  'leave': [['blocked', 'content'], {}],
+  'leave': [['blocked', 'content', 'caution'], {}],
+  'page:features': [['content'], { features: isFeatures }],
+  'caution:info': [['content', 'caution'], {}],
+  'caution:age': [['content'], {}],
+  'caution:tampered': [['content'], {}],
+  'caution:return': [['caution'], {}],
   'reminder:status': [['content'], {}],
   'popup:status': [['popup'], { url: (v) => typeof v === 'string' && v.length <= LIMITS.maxUrlLength }],
+  'popup:age': [['popup'], { tabId: (v) => Number.isInteger(v) && v >= 0 }],
   'settings:get': [['options'], {}],
   'settings:remove': [['options'], { domain: isValidDomain }],
   'settings:check': [['options'], {}],
+  'settings:trust': [['options'], { domain: isValidDomain }],
+  'settings:untrust': [['options'], { domain: isValidDomain }],
+  'settings:test': [['options'], {}],
   'notice:open-extensions': [['notice'], {}],
 };
 
@@ -58,6 +87,7 @@ export function senderKind(sender, extId, extOrigin) {
   if (url.origin === extOrigin) {
     switch (url.pathname) {
       case '/pages/blocked.html': return topFrame ? 'blocked' : null;
+      case '/pages/caution.html': return topFrame ? 'caution' : null;
       case '/pages/options.html': return topFrame ? 'options' : null;
       case '/pages/notice.html': return topFrame ? 'notice' : null;
       case '/pages/popup.html': return !sender.tab || topFrame ? 'popup' : null;

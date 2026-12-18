@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Francesca's Online Sale | Store Closing</title>
+<meta property="og:site_name" content="Francesca's">
+<style>body{font-family:sans-serif;margin:0}header{background:#222;color:#fff;padding:12px 24px}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;padding:24px}.p{border:1px solid #ddd;padding:12px}s{color:#888}b{color:#c00}footer{padding:24px;color:#555}</style></head>
+<body>
+<!-- Harmless local test page for LookTwice. Nothing here is real and nothing is sent anywhere. -->
+<header><strong>Francesca's</strong> · STORE CLOSING · EVERYTHING MUST GO · UP TO 80% OFF</header>
+<div class="grid" id="products">
+  <div class="p"><p>Floral Midi Dress</p><s>$68.00</s> <b>$15.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Boho Maxi Skirt</p><s>$54.00</s> <b>$12.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Knit Cardigan</p><s>$58.00</s> <b>$13.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Denim Jacket</p><s>$78.00</s> <b>$18.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Satin Blouse</p><s>$44.00</s> <b>$10.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Wide Leg Pants</p><s>$62.00</s> <b>$14.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Pearl Earrings</p><s>$24.00</s> <b>$5.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Crossbody Bag</p><s>$48.00</s> <b>$11.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Wrap Top</p><s>$38.00</s> <b>$8.99</b> <button>Add to cart</button></div>
+  <div class="p"><p>Linen Shorts</p><s>$42.00</s> <b>$9.99</b> <button>Add to cart</button></div>
+</div>
+<footer><a href="/dresses">Dresses</a> · <a href="/checkout">Checkout</a> · <a href="/about">About</a> · <a href="/spa">Lookbook</a> · <a href="#">Facebook</a> · <a href="#">Instagram</a></footer>
+<script>
+for (const type of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) addEventListener(type, (e) => { window.sawClick = true; if (type === 'click') e.stopImmediatePropagation(); }, true);
+// Try to reach a closed shadow root and to press buttons from a script.
+window.leaks = [];
+const attach = Element.prototype.attachShadow;
+Element.prototype.attachShadow = function (init) { window.leaks.push('attachShadow'); return attach.call(this, { ...init, mode: 'open' }); };
+setInterval(() => {
+  for (const host of document.querySelectorAll('html > div')) {
+    if (host.shadowRoot) window.leaks.push('shadowRoot');
+    host.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: 1000, clientY: 60 }));
+    host.click();
+  }
+}, 200);
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Threat model
 
-Version 0.1.0 (milestone 1: the red warning). Updated with each milestone.
+Version 0.2.0 (milestone 2: red warning and amber caution). Updated with each milestone.
 
 ## What we protect
 
@@ -21,13 +21,20 @@ Assume every page is hostile.
 |---|---|---|
 | Load before the warning | Chrome's blocking rules redirect the page before any request is sent. Rules are stored by Chrome and survive restarts. Tabs that were already open are checked when Chrome starts and when the first list arrives | Chrome may open a connection early while you type an address (preloading). No page is loaded. Turning off "Preload pages" in Chrome stops it |
 | Dodge the list with subdomains, capitals, a trailing dot, https, links, new tabs, or frames | All tested: each is caught | — |
-| Serve itself from its own offline cache, which Chrome's rules don't see | — | A site you visited *before* it was listed could still show its cached page. Milestone 2 adds a second check on shop pages |
+| Serve itself from its own offline cache, which Chrome's rules don't see | When a shop or payment page is checked, it's also checked against the scam list, and sent to the red warning (tested) | The page is visible for a moment first. A cached page that doesn't look like a shop isn't caught |
 | Open or embed LookTwice's pages, or fake its warning page | The warning page has a random address that changes every session. Other pages aren't web-accessible. The page refuses frames and needs a token (tested) | A site can draw its own fake "warning" in its own page. That can't change LookTwice's settings |
 | Send messages to LookTwice | Web pages can't (`externally_connectable` is empty). Messages from LookTwice's own scripts are checked for sender and shape | — |
 | Read LookTwice's storage (the sites you chose to open) | Locked to LookTwice's own pages (tested) | — |
 | Inject HTML or script through its address or title | Text is set with `textContent` only; Trusted Types blocks HTML writing (tested) | — |
-| Hide or cover the reminder on a site you chose to continue on | The reminder is drawn in a closed shadow root, on top of the page | A hostile page can still hide it with CSS. You already chose to continue, so this only removes a reminder. Milestone 2 adds tamper detection for the amber warning |
-| Detect that LookTwice is installed | — | A page on a site you continued on can see the reminder's element. No other site can tell |
+| Avoid the amber caution: prices as images, invented contact details, a neutral address, or a design made to score under 5 points | Signs of several kinds, so one trick isn't enough | LookTwice's rules are public, and a careful scammer can design around them. Amber catches the common, careless fakes. "No known problems found" never means "safe" |
+| Hide, cover, fade or delete the caution | It's drawn in Chrome's top layer, in a closed shadow root, with styles the page can't override. Chrome reports whether it's really visible. After three failed attempts to keep it visible, LookTwice shows a full page instead (tested with pages that delete, cover, hide and fade it) | A page can cover it for a few seconds before the full page appears |
+| Press the caution's buttons, or stop you from pressing them | Only real clicks count. LookTwice listens before any page script runs (tested) | — |
+| Feed LookTwice false information about the page | The address always comes from Chrome, never from the page. The page's summary is checked for exact shape and size. The worst result is a wrong caution on the attacker's own site | — |
+| Break the check with page elements named after browser functions | Functions are taken from the browser's originals, not from the page (tested) | — |
+| Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters; at most 20 re-checks per page | — |
+| Use the caution to learn about you | The page can't read it. LookTwice answers only about the page that asks | — |
+| Hide the small reminder on a later page | Same card as the caution | There's no full-page fallback for the small reminder. At checkout the full caution comes back |
+| Detect that LookTwice is installed | — | A flagged site can see that something was added to its page. No other site can tell |
 | Exploit a bug in Chrome's renderer | Chrome's sandbox; LookTwice's checks use only data that Chrome's browser process reports | A full Chrome exploit is out of scope |
 
 ### A poisoned or broken scam list
@@ -92,11 +99,37 @@ Other extensions can't message LookTwice or open its pages. An extension
 with broad permissions can still change any page you see, including warning
 pages drawn inside a site. That's true of Chrome in general.
 
-## Known limits (milestone 1)
+### Wrong cautions on honest shops
 
-- Only sites on the list are stopped. New fake shops are usually listed
-  within days, so a brand-new copycat won't be caught yet. Milestone 2 adds
-  the amber warning, which looks at the page itself.
+An unfair caution harms a real shop and teaches you to ignore warnings.
+
+- One sign is never enough, and an address alone never causes a caution.
+- Chrome's 10,000 most visited sites and the official sites of about 3,000
+  brands are never flagged.
+- Popularity isn't proof of honesty. A fake shop, francescasonlinesale.com,
+  was in Chrome's top million sites, probably because of ads. So only the top 100,000 are exempt from the brand signs.
+  Between there and the top million, a site whose address resembles a brand
+  needs 8 points instead of 5.
+- The brand, popularity and ending lists are a snapshot from December 2026.
+  They change only when LookTwice is updated. A brand that moves to a new
+  address could be flagged there until then.
+- Milestone 4 measures false alarms on more than 1,000 real sites.
+
+### A dishonest registry answer
+
+A registry's answer is read only for one date, for the domain that was asked
+about. A future or impossible date is ignored. A young age supports other signs
+but can't cause a caution by itself, and an old age never removes one.
+
+## Known limits (milestone 2)
+
+- The amber caution understands mostly English pages. Some signs work in other
+  European languages, others don't.
+- It hasn't been tested on a large set of real shops yet (milestone 4).
+- It looks at the page you're on. A shop that shows its contact details only
+  on another page can get one or two extra points.
+- Scam pages inside another site's frame aren't checked for amber. Listed
+  sites in frames are blocked.
 - A tab restored at startup may show a listed site for a moment before the
   startup check sends it to the warning page.
 - Restarting Chrome and updating the extension are covered by design, but the

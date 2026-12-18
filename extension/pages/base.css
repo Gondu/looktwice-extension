@@ -7,6 +7,8 @@
   --panel: #f6f7f8;
   --red: #b42318;
   --red-bg: #fef3f2;
+  --amber: #b54708;
+  --amber-bg: #fffaeb;
   --accent: #1b1d21;
   --accent-fg: #ffffff;
   --focus: #2f6fdd;
@@ -22,6 +24,8 @@
     --panel: #202227;
     --red: #f97066;
     --red-bg: #2a1715;
+    --amber: #fdb022;
+    --amber-bg: #2b2112;
     --accent: #eceef1;
     --accent-fg: #17181b;
     --focus: #84adff;

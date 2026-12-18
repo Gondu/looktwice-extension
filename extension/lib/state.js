@@ -1,5 +1,6 @@
-// Everything LookTwice stores: the scam list, its download status, the
-// sites the user chose to continue on, and which notices were shown.
+// Everything LookTwice keeps on disk: the scam list, its download status, the
+// sites the user chose to continue on or to trust, and which notices were
+// shown. (session.js holds what is forgotten when Chrome closes.)
 // No browsing history. Every read is re-validated, because stored data is
 // treated as untrusted too.
 
@@ -9,7 +10,7 @@ import { LIMITS } from './config.js';
 const VERSION = /^\d{4}\.\d{4}\.\d{4}\.\d{2}$/;
 const TOKEN = /^[0-9a-f]{32}$/;
 const ETAG = /^[\x21-\x7e]{1,200}$/;
-const MAX_EXCEPTIONS = 1000;
+const MAX_SITES = 1000;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
@@ -79,14 +80,13 @@ export async function setMeta(meta) {
   await chrome.storage.local.set({ meta });
 }
 
-/** {domain: {addedAt}} for sites the user chose to continue on. */
-export async function getExceptions() {
-  const { exceptions } = await chrome.storage.local.get('exceptions');
+async function getSites(key) {
+  const stored = (await chrome.storage.local.get(key))[key];
   const out = {};
-  if (!isObj(exceptions)) return out;
+  if (!isObj(stored)) return out;
   let n = 0;
-  for (const [domain, info] of Object.entries(exceptions)) {
-    if (n >= MAX_EXCEPTIONS) break;
+  for (const [domain, info] of Object.entries(stored)) {
+    if (n >= MAX_SITES) break;
     if (!isValidDomain(domain) || !isObj(info)) continue;
     out[domain] = { addedAt: num(info.addedAt) };
     n++;
@@ -94,10 +94,18 @@ export async function getExceptions() {
   return out;
 }
 
-export async function setExceptions(exceptions) {
-  if (Object.keys(exceptions).length > MAX_EXCEPTIONS) throw new Error('too-many-exceptions');
-  await chrome.storage.local.set({ exceptions });
+async function setSites(key, sites) {
+  if (Object.keys(sites).length > MAX_SITES) throw new Error(`too-many-${key}`);
+  await chrome.storage.local.set({ [key]: sites });
 }
+
+/** {domain: {addedAt}} for reported sites the user chose to continue on. */
+export const getExceptions = () => getSites('exceptions');
+export const setExceptions = (sites) => setSites('exceptions', sites);
+
+/** {domain: {addedAt}} for shops the user turned caution warnings off for. */
+export const getTrusted = () => getSites('trusted');
+export const setTrusted = (sites) => setSites('trusted', sites);
 
 export function sanitizeEtag(value) {
   return typeof value === 'string' && ETAG.test(value) ? value : null;

@@ -29,7 +29,10 @@ The tests check each rule; `python3 tests/run.py` runs them.
 | Web pages can't read LookTwice's storage | `storage.local.setAccessLevel('TRUSTED_CONTEXTS')` (tested from a page) |
 | The warning page can't be opened, framed or faked by a website | It's reachable only through a per-session random address. It refuses to show inside a frame, and needs a random token LookTwice made (tested) |
 | A bad list can't break LookTwice | The list is validated: size, format, version, count, a never-block set, and big changes held for 48 hours. On failure the last good list is kept (tested) |
-| Only the scam-list hosts can be contacted | `connect-src` in the manifest, plus a network test |
+| Only the scam-list hosts and the official domain registries can be contacted, and a registry only after a click | `connect-src` in the manifest (checked against the code's own lists), plus a network test |
+| Every request goes through one function: no cookies, no referrer, no redirects, a size limit and a time limit | Static check allows one `fetch` in the whole extension |
+| A web page can't press, read, hide or turn off the amber caution without LookTwice noticing | Closed shadow root, real clicks only, and a full-page warning if it's removed or covered (tested against pages that try) |
+| Warnings can only be turned off on LookTwice's settings page | Message rules, tested from a page script's position |
 | No runtime or development dependencies | Nothing to install. The tests use only Python's standard library and Chrome |
 
 ## Keys and secrets

@@ -1,0 +1,469 @@
+"""End-to-end tests of the amber caution in real Google Chrome. Standard library only.
+
+Same setup as e2e.py: a throwaway profile, and every address resolves to the
+local test server or not at all. Uses the repo's extension folder directly.
+
+    python3 tests/e2e_amber.py            both parts
+    python3 tests/e2e_amber.py show       when and where the caution shows
+    python3 tests/e2e_amber.py attack     pages that fight the caution
+"""
+import base64
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import zlib
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cdp import CDPError, wait_until  # noqa: E402
+from e2e import BLOCKED, EXT, EXT_ID, FILLER, LISTED, Run, make_list, wait_text  # noqa: E402
+import static_checks  # noqa: E402
+
+CAUTION = EXT + '/pages/caution.html'
+TITLE = 'This may be a fake shop'
+REGISTRY = 'rdap.verisign.com'
+REMINDER = 'this may be a fake shop.'
+TEST_SITE = 'looktwice-test.invalid'
+SHOP = 'francescasonlinestore.com'
+REPO_EXT = os.path.join(static_checks.REPO, 'extension')
+
+
+def has_caution(page):
+    return TITLE in page.texts() and not page.url().startswith(EXT)
+
+
+def has_small_reminder(page):
+    return REMINDER in page.texts()
+
+
+def quiet(page, seconds=4.5):
+    """No caution and no reminder, also after the page check's second look at 3 s."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if has_caution(page) or has_small_reminder(page) or page.url().startswith(EXT):
+            return False
+        time.sleep(0.3)
+    return True
+
+
+def on_site(page, host):
+    return re.match(r'https?://%s/' % re.escape(host), page.url())  # Chrome may switch to https
+
+
+def pixel(page, x, y):
+    """The color really on screen at a point, from a 1x1 screenshot."""
+    shot = page.send('Page.captureScreenshot', {'format': 'png', 'clip': {'x': x, 'y': y, 'width': 1, 'height': 1, 'scale': 1}})
+    data, pos, idat = base64.b64decode(shot['data']), 8, b''
+    while pos < len(data):
+        size, kind = struct.unpack('>I4s', data[pos:pos + 8])
+        if kind == b'IDAT':
+            idat += data[pos + 8:pos + 8 + size]
+        pos += size + 12
+    return tuple(zlib.decompress(idat)[1:4])  # one filter byte, then R, G, B
+
+
+def drawn(page):
+    """True if the caution's amber edge is really visible on screen."""
+    box = card_box(page)
+    return bool(box) and pixel(page, box['x'] + 1, box['y'] + box['height'] // 2) in ((0xb5, 0x47, 0x08), (0xfd, 0xb0, 0x22))  # light, dark
+
+
+def main(part):
+    r = Run()
+    print('Amber caution tests: %s. Working folder %s' % (part, r.tmp), flush=True)
+    try:
+        now = datetime.now(timezone.utc)
+        r.servers.registries[REGISTRY] = {
+            'francescas-newshop.com': (now - timedelta(days=12)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'francescas.com': '1999-05-14T04:00:00Z',
+        }
+        b = r.browser = r.launch(extra_hosts=['*francescas*.com', 'nordstromrack.com', REGISTRY])
+        # In the 'show' part no list knows francescasonlinesale.com.
+        listed = LISTED if part == 'attack' else LISTED[1:]
+        r.set_list(0, make_list(time.time() - 3600, FILLER + listed), etag='"v1"')
+        tab = r.page()
+
+        def install():
+            res = b.send('Extensions.loadUnpacked', {'path': REPO_EXT})
+            assert res['id'] == EXT_ID, res
+            wait_until(lambda: len((r.storage().get('list') or {}).get('domains', [])) > 9000, timeout=30, what='list')
+            return {'version': static_checks.manifest()['version']}
+        r.check('setup: the extension loads and downloads the test list', install)
+
+        if part == 'show':
+            # ---- when it shows -----------------------------------------------------------
+            def copycat():
+                start = time.time()
+                tab.goto('http://%s/' % SHOP)
+                wait_until(lambda: has_caution(tab), what='caution')
+                ms = round((time.time() - start) * 1000)
+                texts = tab.texts()
+                assert "It uses the name Francesca's, but the official site is francescas.com." in texts, texts
+                badge = r.sw("chrome.tabs.query({url: '*://%s/*'}).then(([t]) => chrome.action.getBadgeText({tabId: t.id}))" % SHOP)
+                assert badge == '!', badge
+                assert SHOP not in json.dumps(r.storage()), 'a flagged shop must not be written to disk'
+                r.metrics['caution shown (ms after opening the page)'] = ms
+                return {'ms': ms, 'signs': sign_lines(tab)}
+            r.check('amber: an unlisted copy of francescas.com shows the caution, kept in memory only', copycat)
+
+            def the_original():
+                p = r.page('http://%s/' % LISTED[0])
+                wait_until(lambda: has_caution(p), what='caution')
+                signs = sign_lines(p)
+                p.close()
+                return {'signs': signs}
+            r.check('amber: francescasonlinesale.com itself gets the caution when no list knows it', the_original)
+
+            def demo():
+                server = subprocess.Popen([sys.executable, os.path.join(static_checks.REPO, 'tests', 'demo.py'), '0'], stdout=subprocess.PIPE, text=True)
+                try:
+                    url = re.search(r'http://\S+', server.stdout.readline()).group()
+                    p = r.page(url)
+                    wait_until(lambda: has_caution(p), what='caution')
+                    p.goto(url + 'dresses')
+                    wait_until(lambda: has_small_reminder(p), what='reminder')
+                    p.close()
+                finally:
+                    server.terminate()
+                    server.wait()
+                return {'address': url}
+            r.check('demo: the fake shop on your own computer shows the caution', demo)
+
+            def no_warning():
+                # All at once, next to a copycat that must show the caution in the same time.
+                pages = []
+                for name, url in [('official site, same page', 'http://francescas.com/'),
+                                  ('small shop, 70% off sale, real contact details', 'http://marias-knits.test/'),
+                                  ('its checkout', 'http://marias-knits.test/checkout'),
+                                  ('very popular shop', 'http://nordstromrack.com/'),
+                                  ('ordinary page', 'http://normal-shop.test/'), ('long article', 'http://article.test/')]:
+                    pages.append((name, r.page(url)))
+                control = r.page('http://francescas-control.com/')
+                wait_until(lambda: has_caution(control), what='caution on the control page')
+                end = time.time() + 5  # past the page check's second look at 3 s
+                while time.time() < end:
+                    for name, p in pages:
+                        assert quiet(p, 0.01), '%s: %r' % (name, p.texts()[:5])
+                    time.sleep(0.3)
+                for _, p in pages + [('', control)]:
+                    p.close()
+                return {name: 'nothing shown' for name, _ in pages}
+            r.check('no warning: francescas.com, honest shops, popular shops and ordinary pages', no_warning)
+
+            def generic():
+                p = r.page('http://crypto-shop.test/')
+                wait_until(lambda: has_caution(p), what='caution')
+                signs = sign_lines(p)
+                p.close()
+                return {'signs': signs}
+            r.check('amber: a no-name fake shop (80% off, crypto and Zelle only) shows the caution', generic)
+
+            # ---- on every page ---------------------------------------------------------------
+            def every_page():
+                out = {}
+                for path, want in [('/dresses', has_small_reminder), ('/about', has_small_reminder), ('/strict', has_small_reminder),
+                                   ('/checkout', has_caution)]:
+                    tab.goto('http://%s%s' % (SHOP, path))
+                    wait_until(lambda: want(tab), what=path)
+                    time.sleep(0.3)
+                    assert has_caution(tab) != has_small_reminder(tab), '%s: one card at a time' % path
+                    out[path] = 'full caution' if has_caution(tab) else 'reminder'
+                tab.goto('http://www.%s/about' % SHOP)
+                wait_until(lambda: has_small_reminder(tab), what='www')
+                return out
+            r.check('every page: small reminder on later pages, full caution again at checkout', every_page)
+
+            def spa():
+                tab.goto('http://%s/spa' % SHOP)
+                wait_until(lambda: has_small_reminder(tab), what='reminder')
+                tab.click('Hide reminder on this page')
+                wait_until(lambda: not has_small_reminder(tab), what='hidden')
+                tab.click('Next page')
+                wait_until(lambda: has_small_reminder(tab), what='back after in-page navigation')
+                tab.click('Pay now')
+                wait_until(lambda: has_caution(tab), what='full caution at in-page checkout')
+                return {'next page': 'reminder', 'in-page checkout': 'full caution'}
+            r.check('every page: also when the site changes pages without reloading', spa)
+
+            def buttons():
+                p = r.page('http://francescas-buttons.com/')
+                wait_until(lambda: has_caution(p), what='caution')
+                time.sleep(0.6)
+                labels = button_labels(p)
+                assert sorted(labels) == sorted(['Hide this caution on this page', 'Leave this site', 'Check domain age']), labels
+                p.click('Hide this caution on this page')
+                wait_until(lambda: not has_caution(p), what='closed')
+                p.goto('http://francescas-buttons.com/checkout')
+                wait_until(lambda: has_caution(p), what='back at checkout')
+                time.sleep(0.6)
+                p.click('Leave this site')
+                wait_until(lambda: p.url().startswith('chrome://new'), what='left')
+                p.close()
+                return {'buttons': labels}
+            r.check('caution: closes, leaves the site, and has no button that turns warnings off', buttons)
+
+            # ---- domain age ------------------------------------------------------------------
+            def age():
+                host = 'francescas-newshop.com'
+                p = r.page('http://%s/' % host)
+                wait_until(lambda: has_caution(p), what='caution')
+                time.sleep(4)
+                assert r.servers.seen(host=REGISTRY) == [], 'the registry was asked before any click'
+                p.click('Why, and how to check')
+                p.click('Check domain age')
+                line = wait_until(lambda: next((t for t in p.texts() if t.startswith('Registered ')), None), what='age')
+                asked = r.servers.seen(host=REGISTRY)
+                assert [x['path'] for x in asked] == ['/com/v1/domain/' + host], asked
+                sent = {k.lower() for k in asked[0]['headers']}
+                for h in ('cookie', 'referer', 'authorization'):
+                    assert h not in sent, h
+                assert line.endswith('(12 days ago).'), line
+                p.close()
+                p = r.page('http://%s/checkout' % host)
+                wait_until(lambda: line in p.texts(), what='age remembered')
+                p.close()
+                assert len(r.servers.seen(host=REGISTRY)) == 1, 'asked once'
+                p = r.page('http://francescas-unknown.com/')
+                wait_until(lambda: has_caution(p), what='caution')
+                time.sleep(0.6)
+                p.click('Why, and how to check')
+                p.click('Check domain age')
+                wait_text(p, 'The registry gave no date for this web address.')
+                p.close()
+                return {'line': line, 'requests_before_click': 0, 'request': asked[0]['path']}
+            r.check('domain age: the registry is asked only after a click, once, without cookies', age)
+
+            # ---- popup, settings, test address ----------------------------------------------------
+            def popup():
+                p = r.page(EXT + '/pages/popup.html')
+                ask = lambda u: p.eval("chrome.runtime.sendMessage({type: 'popup:status', url: %s}).then(r => r.site)" % json.dumps(u))
+                flagged, clear = ask('http://%s/x' % SHOP), ask('http://marias-knits.test/')
+                assert flagged['state'] == 'caution' and flagged['lines'], flagged
+                assert clear['state'] == 'clear' and clear['canCheckAge'], clear
+                p.close()
+                return {'flagged': flagged['lines'], 'other': clear['state']}
+            r.check('popup: shows the caution and its reasons', popup)
+
+            opts = r.page(EXT + '/pages/options.html')
+
+            def stop_and_again():
+                wait_text(opts, SHOP)
+                opts.click('Stop caution warnings for ' + SHOP)
+                wait_until(lambda: 'Shops you trust' in opts.texts() and list(r.storage().get('trusted', {})) == [SHOP], what='trusted')
+                tab.goto('http://%s/' % SHOP)
+                assert quiet(tab), 'trusted shop must stay quiet'
+                opts.goto(EXT + '/pages/options.html')
+                opts.click('Show caution warnings for %s again' % SHOP)
+                wait_until(lambda: r.storage().get('trusted') == {}, what='not trusted')
+                tab.goto('http://%s/' % SHOP)
+                wait_until(lambda: has_caution(tab), what='caution again')
+                return {'stop warnings': 'quiet', 'warn again': 'caution is back'}
+            r.check('settings: "Stop warnings" and "Warn again" work', stop_and_again)
+
+            def test_address():
+                mark = b.mark()
+                opts.goto(EXT + '/pages/options.html')
+                opts.click('Show a test warning')
+                created = b.wait_event('Target.attachedToTarget', lambda e: e['targetInfo']['type'] == 'page', since=mark)
+                tid = created['targetInfo']['targetId']
+                url = wait_until(lambda: (lambda u: u if u.startswith(BLOCKED) else None)(
+                    b.send('Target.getTargetInfo', {'targetId': tid})['targetInfo']['url']), what='test warning')
+                b.send('Target.closeTarget', {'targetId': tid})
+                assert TEST_SITE in url, url
+                p = r.page('http://%s/' % TEST_SITE)
+                wait_text(p, 'This is a test. LookTwice is working, and there is no real site behind this address.')
+                assert p.eval("document.getElementById('continue').hidden && document.getElementById('why').hidden")
+                p.close()
+                return {'settings button': 'opens the red page', 'continue button': 'hidden'}
+            r.check('test address: always shows the red page and says it is a test', test_address)
+
+        if part == 'attack':
+            # ---- attacks ------------------------------------------------------------------------
+            def tamper(path):
+                def run():
+                    host = 'francescas-%s.com' % path
+                    p = r.page('http://%s/%s' % (host, path))
+                    wait_until(lambda: p.url().startswith(CAUTION), timeout=20, what='full-page caution')
+                    wait_text(p, TITLE)
+                    texts = p.texts()
+                    assert '%s kept hiding this warning, so LookTwice is showing it here.' % host in texts, texts
+                    p.click('Go back to the site')
+                    wait_until(lambda: on_site(p, host), what='back on the site')
+                    time.sleep(4)
+                    assert on_site(p, host), 'must not loop after the user chose to go back'
+                    p.close()
+                    return {'result': 'full page, then respects "Go back to the site"'}
+                return run
+            r.check('attack: a page that deletes the caution gets the full-page warning', tamper('remove'))
+            r.check('attack: a page that covers the caution gets the full-page warning', tamper('cover'))
+
+            def css_hide():
+                out = {}
+                for path in ('hide', 'fade'):
+                    p = r.page('http://francescas-%s.com/%s' % (path, path))
+                    wait_until(lambda: has_caution(p) and drawn(p), what=path + ': caution on screen')
+                    time.sleep(3)
+                    assert drawn(p), '%s: the caution must stay on screen' % path
+                    page_color = pixel(p, 20, 20)
+                    assert path != 'fade' or min(page_color) > 240, 'the page itself is faded out: %r' % (page_color,)
+                    p.close()
+                    out[path] = 'caution still on screen (checked by pixel)'
+                return out
+            r.check('attack: page styles cannot hide, move or fade the caution', css_hide)
+
+            def clobber():
+                p = r.page('http://francescas-clobber.com/clobber')
+                wait_until(lambda: has_caution(p), what='caution')
+                p.close()
+                return {'result': 'caution shown'}
+            r.check('attack: page elements named after browser functions do not break the check', clobber)
+
+            def swallow():
+                p = r.page('http://francescas-swallow.com/swallow')
+                wait_until(lambda: has_caution(p), what='caution')
+                time.sleep(1.5)
+                assert has_caution(p), 'scripted clicks must not close it'
+                assert p.eval('window.leaks') == [], p.eval('window.leaks')
+                p.click('Hide this caution on this page')
+                wait_until(lambda: not has_caution(p), what='a real click works although the page swallows clicks')
+                p.close()
+                return {'scripted clicks': 'ignored', 'real click': 'works', 'leaks': []}
+            r.check('attack: pages cannot press, read or disable the buttons', swallow)
+
+            def cached_listed():
+                # A page from a site's own offline cache never passes Chrome's blocking rules.
+                # Switching the rules off for a moment gives the same situation.
+                rules = r.sw('chrome.declarativeNetRequest.getDynamicRules()')
+                r.sw('chrome.declarativeNetRequest.updateDynamicRules({removeRuleIds: %s}).then(() => 1)' % [x['id'] for x in rules])
+                p = r.page()
+                try:
+                    p.goto('http://%s/' % LISTED[0])
+                    wait_until(lambda: p.url().startswith(BLOCKED), what='red warning')
+                    wait_text(p, 'This site is on a scam list')
+                finally:
+                    p.close()
+                    r.sw('chrome.declarativeNetRequest.updateDynamicRules({addRules: %s}).then(() => 1)' % json.dumps(rules))
+                return {'result': 'red warning'}
+            r.check('red: a listed shop that slips past the blocking rules is caught by the page check', cached_listed)
+
+            def fake_messages():
+                p = r.page('http://marias-knits.test/')
+                time.sleep(1)
+                world = [e['params']['context']['id'] for e in b.events('Runtime.executionContextCreated')
+                         if e.get('sessionId') == p.session and e['params']['context'].get('name') == 'LookTwice'][-1]
+                out = {}
+                for name, msg in [('turn warnings off', {'type': 'settings:trust', 'domain': SHOP}),
+                                  ('look up an age', {'type': 'popup:age', 'tabId': 1}),
+                                  ('age on an unflagged site', {'type': 'caution:age'}),
+                                  ('full page on an unflagged site', {'type': 'caution:tampered'}),
+                                  ('malformed summary', {'type': 'page:features', 'features': {'claims': '<b>'}})]:
+                    res = p.send('Runtime.evaluate', {'contextId': world, 'awaitPromise': True, 'returnByValue': True,
+                                 'expression': 'chrome.runtime.sendMessage(%s).then(r => r === undefined ? "ignored" : r, () => "ignored")' % json.dumps(msg)})
+                    out[name] = res['result']['value']
+                assert out['turn warnings off'] == out['look up an age'] == out['malformed summary'] == 'ignored', out
+                assert out['age on an unflagged site'] == out['full page on an unflagged site'] == {'ok': False}, out
+                p.close()
+                return out
+            before = len(r.servers.seen(host=REGISTRY))
+            r.check('attack: even a hijacked page script cannot turn warnings off or start lookups', fake_messages)
+            assert len(r.servers.seen(host=REGISTRY)) == before
+
+        def privacy():
+            external = sorted({u.split('?')[0] for u in r.extension_requests() if not u.startswith(EXT + '/')})
+            registry = [u for u in external if urlsplit(u).hostname == REGISTRY]
+            rest = [u for u in external if u not in registry and u not in static_checks.config_sources()]
+            assert not rest, 'unexpected addresses: %r' % rest
+            clicked = ('francescas-newshop.com', 'francescas-unknown.com') if part == 'show' else ()
+            assert sorted(registry) == ['https://%s/com/v1/domain/%s' % (REGISTRY, h) for h in clicked], registry
+            stored = json.dumps(r.storage())
+            leaked = [d for d in (SHOP, 'crypto-shop.test', 'marias-knits.test', 'francescas-newshop.com', 'nordstromrack.com') if d in stored]
+            assert not leaked, 'visited sites written to disk: %r' % leaked
+            return {'registry lookups': len(registry), 'all after a click': True, 'visited sites on disk': 0}
+        r.check('privacy: no contact except the list and clicked age lookups; no visited site on disk', privacy)
+    finally:
+        if r.browser:
+            r.browser.close()
+        r.servers.close()
+        shutil.rmtree(r.tmp, ignore_errors=True)
+    return r
+
+
+def sign_lines(page):
+    return page_list(page, 'LI')
+
+
+def page_list(page, name):
+    """Text of every <li> inside LookTwice's card (it holds the only closed shadow root)."""
+    doc = page.send('DOM.getDocument', {'depth': -1, 'pierce': True})['root']
+    out = []
+
+    def text(n):
+        return n.get('nodeValue', '') if n.get('nodeType') == 3 else ''.join(text(c) for c in n.get('children', ()))
+
+    def walk(n, inside):
+        if inside and n.get('nodeName') == name:
+            out.append(text(n))
+        for c in n.get('children', ()):
+            walk(c, inside)
+        for c in n.get('shadowRoots', ()):
+            walk(c, c.get('shadowRootType') == 'closed')
+
+    walk(doc, False)
+    links = ('Google Safe Browsing', 'VirusTotal', 'ScamAdviser', 'BBB')
+    return [t for t in out if not t.startswith(links)]
+
+
+def button_labels(page):
+    doc = page.send('DOM.getDocument', {'depth': -1, 'pierce': True})['root']
+    out = []
+
+    def text(n):
+        return n.get('nodeValue', '') if n.get('nodeType') == 3 else ''.join(text(c) for c in n.get('children', ()))
+
+    def walk(n, inside):
+        if inside and n.get('nodeName') == 'BUTTON':
+            a = n.get('attributes', [])
+            out.append(dict(zip(a[::2], a[1::2])).get('aria-label') or text(n))
+        for c in n.get('children', ()):
+            walk(c, inside)
+        for c in n.get('shadowRoots', ()):
+            walk(c, c.get('shadowRootType') == 'closed')
+
+    walk(doc, False)
+    return out
+
+
+def card_box(page):
+    doc = page.send('DOM.getDocument', {'depth': -1, 'pierce': True})['root']
+    found = []
+
+    def walk(n):
+        a = n.get('attributes') or []
+        if n.get('nodeName') == 'DIV' and 'card' in (dict(zip(a[::2], a[1::2])).get('class') or '').split():
+            found.append(n['nodeId'])
+        for key in ('children', 'shadowRoots'):
+            for c in n.get(key, ()):
+                walk(c)
+
+    walk(doc)
+    if not found:
+        return None
+    q = page.send('DOM.getBoxModel', {'nodeId': found[0]})['model']['border']
+    return {'x': round(q[0]), 'y': round(q[1]), 'width': round(q[2] - q[0]), 'height': round(q[5] - q[1])}
+
+
+if __name__ == '__main__':
+    failed = 0
+    for part in sys.argv[1:] or ('show', 'attack'):
+        run = main(part)
+        bad = sum(not x['ok'] for x in run.results)
+        print('\n%d passed, %d failed' % (len(run.results) - bad, bad))
+        print('metrics:', json.dumps(run.metrics))
+        failed += bad
+    sys.exit(1 if failed else 0)
