@@ -34,4 +34,11 @@ export const TIMING = Object.freeze({
   deadAfterMs: 30 * 24 * 60 * 60 * 1000,
 });
 
+// Domain-age lookups, only after the user clicks "Check domain age".
+export const AGE_LOOKUP = Object.freeze({ timeoutMs: 15 * 1000, maxBytes: 512 * 1024 });
+
+// A made-up address that always shows the red warning, so it can be seen
+// without visiting a scam site. ".invalid" can never be a real website.
+export const TEST_DOMAIN = 'looktwice-test.invalid';
+
 export const PROJECT_URL = 'https://github.com/Gondu/looktwice-extension';

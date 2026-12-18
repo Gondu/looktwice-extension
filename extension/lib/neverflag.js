@@ -7,6 +7,8 @@
 // shops copy (francescas.com among them), and multi-part public suffixes.
 // Individual subdomains such as "fake.myshopify.com" can still be blocked.
 
+import { isWellKnown } from './score.js';
+
 const PLATFORMS = [
   'myshopify.com', 'shopify.com', 'shop.app', 'wixsite.com', 'wix.com', 'wixstudio.com',
   'editorx.io', 'square.site', 'squareup.com', 'squarespace.com', 'netlify.app', 'netlify.com',
@@ -45,7 +47,7 @@ const POPULAR = [
   'jsdelivr.net', 'mozilla.org', 'chatgpt.com', 'openai.com', 'anthropic.com', 'claude.ai',
   'gov.uk', 'usa.gov', 'irs.gov', 'ftc.gov', 'europa.eu', 'bbb.org', 'scamadviser.com',
   'virustotal.com', 'usps.com', 'ups.com', 'fedex.com', 'dhl.com',
-  // Official sites of brands that fake shops copy. More come with milestone 2.
+  // Official sites of brands that fake shops copy are in data/brands.js.
   'francescas.com',
 ];
 
@@ -64,7 +66,7 @@ const SUFFIXES = [
 const NEVER_FLAG = new Set([...PLATFORMS, ...POPULAR, ...SUFFIXES]);
 
 export function isNeverFlag(domain) {
-  return NEVER_FLAG.has(domain);
+  return NEVER_FLAG.has(domain) || isWellKnown(domain);
 }
 
 export const NEVER_FLAG_SIZE = NEVER_FLAG.size;

@@ -3,6 +3,9 @@ import './hostname.test.js';
 import './listparse.test.js';
 import './rules.test.js';
 import './messages.test.js';
+import './address.test.js';
+import './score.test.js';
+import './rdap.test.js';
 
 const results = await runAll();
 window.__results = results;
