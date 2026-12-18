@@ -12,7 +12,7 @@ test('list: a well-formed list is accepted', () => {
   eq(r.version, '2026.1217.2014.00');
   eq(r.modified, Date.UTC(2026, 11, 17, 20, 14));
   eq(r.domains.length, 3002);
-  ok(r.domains.includes('francescasonlinesale.com'));
+  ok(new Set(r.domains).has('francescasonlinesale.com'));
   eq([...r.domains].sort(), r.domains, 'sorted');
 });
 
@@ -25,8 +25,8 @@ test('list: CRLF line endings and duplicates are fine', () => {
 test('list: never-flag entries are dropped, not blocked', () => {
   const r = parse(makeList({ extra: ['myshopify.com', 'github.io', 'co.uk', 'francescas.com', 'google.com', 'fake.myshopify.com'] }));
   ok(r.ok);
-  for (const d of ['myshopify.com', 'github.io', 'co.uk', 'francescas.com', 'google.com']) ok(!r.domains.includes(d), d);
-  ok(r.domains.includes('fake.myshopify.com'), 'a single shop on a platform can still be listed');
+  for (const d of ['myshopify.com', 'github.io', 'co.uk', 'francescas.com', 'google.com']) ok(!new Set(r.domains).has(d), d);
+  ok(new Set(r.domains).has('fake.myshopify.com'), 'a single shop on a platform can still be listed');
   eq(r.stats.neverFlag, 5);
 });
 
@@ -35,7 +35,7 @@ test('list: a few bad lines are dropped', () => {
   const r = parse(makeList({ extra: bad }));
   ok(r.ok, JSON.stringify(r));
   eq(r.stats.invalid, 5);
-  for (const d of bad) ok(!r.domains.includes(d), d);
+  for (const d of bad) ok(!new Set(r.domains).has(d), d);
 });
 
 test('list: rejects the wrong file', () => {

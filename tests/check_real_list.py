@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e2e  # noqa: E402
 from cdp import wait_until  # noqa: E402
 
-req = urllib.request.Request(e2e.SOURCES[0], headers={'User-Agent': 'looktwice-test'})
+req = urllib.request.Request(e2e.SOURCES[0], headers={'User-Agent': 'list-check/1.0 (python-urllib)'})
 with urllib.request.urlopen(req, timeout=30) as res:
     body = res.read(6 * 1024 * 1024)
 print('downloaded %d bytes from %s' % (len(body), e2e.SOURCES[0]))
