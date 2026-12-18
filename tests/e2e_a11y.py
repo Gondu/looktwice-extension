@@ -80,7 +80,7 @@ class Screen:
                 self.page.send('DOM.setAttributeValue', {'nodeId': n['id'], 'name': 'open', 'value': ''})
 
     def problems(self):
-        """Contrast, names and sizes."""
+        """Contrast, text size, names and button size."""
         found, checked, lowest = [], 0, 99
         for n in self.nodes():
             box = self.box(n)
@@ -96,6 +96,8 @@ class Screen:
                 checked += 1
                 if ratio < need:
                     found.append('contrast %.2f for %r' % (ratio, n['text'][:40]))
+                if size < 13:
+                    found.append('text of only %g pixels: %r' % (size, n['text'][:40]))
             if n['tag'] in ('BUTTON', 'A', 'SUMMARY'):
                 ax = self.page.send('Accessibility.getPartialAXTree', {'backendNodeId': n['backend'], 'fetchRelatives': False})['nodes'][0]
                 if not ax.get('name', {}).get('value', '').strip():
@@ -165,7 +167,7 @@ def main():
                 screen.page.send('Emulation.setEmulatedMedia', {'features': []})
                 assert all(isinstance(v, str) for v in out.values()), json.dumps(out)
                 return out
-            r.check('%s: contrast, names and button size, light and dark' % name, look)
+            r.check('%s: contrast, text size, names and button size, light and dark' % name, look)
 
         def narrow():
             out = {}

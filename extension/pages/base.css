@@ -34,6 +34,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font-size: 100%; } /* Chrome shrinks extension pages to 75% */
 h1, h2, p, ul { margin: 0; }
 a { color: var(--link); }
 button {
