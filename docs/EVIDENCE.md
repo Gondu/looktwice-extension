@@ -114,7 +114,7 @@ Read from GitHub's settings on 18 December 2026.
 |---|---|
 | No direct pushes to `main`, no force pushes | Rule "Protect main" is active, with no exceptions. One branch and one pull request per milestone |
 | Secret scanning and dependency alerts | On, with push protection. 0 open alerts |
-| Checks on every pull request | Static checks, unit and Chrome tests, size limits and the network test in [`ci.yml`](../.github/workflows/ci.yml), plus GitHub's code scanning. There's no separate style linter: it would have been the only dependency |
+| Checks on every pull request | Static checks, unit and Chrome tests, size limits and the network test in [`ci.yml`](../.github/workflows/ci.yml), plus GitHub's code scanning. GitHub shows a failed check but doesn't block the merge. There's no separate style linter: it would have been the only dependency |
 | No secrets in the repository | `files: no links, keys or unexpected files`, and none found in the history |
 
 ## Install from the README
