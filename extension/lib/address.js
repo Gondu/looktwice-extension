@@ -128,7 +128,7 @@ const coverage = (r) => r.brands.reduce((sum, b) => sum + b.length, 0);
  * Returns {brands, baits}, or null if anything is left over or no brand is
  * in it. Prefers the split that covers the most letters with brands.
  */
-export function segment(name, tokens) {
+export function segment(name, tokens, words = BAIT_WORDS) {
   const n = name.length;
   const best = new Array(n + 1).fill(null);
   best[n] = { brands: [], baits: 0 };
@@ -145,7 +145,7 @@ export function segment(name, tokens) {
       const piece = name.slice(i, j);
       let option;
       if (tokens.has(piece)) option = { brands: [piece, ...rest.brands], baits: rest.baits };
-      else if (BAIT_WORDS.has(piece)) option = { brands: rest.brands, baits: rest.baits + 1 };
+      else if (words.has(piece)) option = { brands: rest.brands, baits: rest.baits + 1 };
       else continue;
       const gain = found ? coverage(option) - coverage(found) : 1;
       if (gain > 0 || (gain === 0 && option.baits > found.baits)) found = option;

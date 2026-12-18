@@ -31,6 +31,12 @@ export const SIGNS = Object.freeze({
   ageHalfYear: [2, 'age', false],
 });
 
+// Next to a brand that is an everyday word, only these count: "Coach Outlet" uses
+// Coach's name, but "Winter Coach" or "Coach & Stone" is simply a name.
+const STORE_WORDS = new Set(('sale sales outlet outlets store stores shop shops shopping online official '
+  + 'clearance closing closeout closedown discount discounts deals').split(' '));
+const COUNTRY_AT_END = /(?:usa|us|uk|au|ca|nz|eu|de|fr)$/;
+
 let brandTable = null;
 let popular = null;
 
@@ -72,6 +78,18 @@ export function isWellKnown(domain) {
   return popularSites().top.has(domain) || brands().officialSites.has(domain);
 }
 
+/** True if every brand with this name has an everyday word for a name. */
+const isCommon = (token, byToken) => byToken.get(token).every((row) => row.common.has(token));
+
+/** Is this name the brand itself, or the brand plus store words or a country? */
+function namesExactly(name, token, byToken) {
+  return [name, name.replace(COUNTRY_AT_END, '')].some((n) => {
+    if (n === token) return true;
+    const split = segment(n, byToken, STORE_WORDS);
+    return split?.brands.length === 1 && split.brands[0] === token;
+  });
+}
+
 /** Brand tokens the page presents as its own name ("Francesca's Online Sale"). */
 function claimedTokens(claims, byToken) {
   const found = new Set();
@@ -79,7 +97,9 @@ function claimedTokens(claims, byToken) {
     const name = fold(claim);
     if (name.length < 3 || name.length > 80) continue;
     const split = byToken.has(name) ? { brands: [name] } : segment(name, byToken);
-    if (split) split.brands.forEach((b) => found.add(b));
+    for (const token of split?.brands || []) {
+      if (!isCommon(token, byToken) || namesExactly(name, token, byToken)) found.add(token);
+    }
   }
   return found;
 }
@@ -97,7 +117,6 @@ export function scorePage(host, features, { registeredAt = 0, now = Date.now() }
   const { byToken, byLabel, labels } = brands();
   const signs = [];
   const add = (id, info = {}) => signs.push({ id, ...info });
-  const isCommon = (token) => byToken.get(token).every((row) => row.common.has(token));
   const about = (row) => ({ brand: row.name, site: row.sites[0] });
 
   // The address and who the page says it is.
@@ -110,7 +129,7 @@ export function scorePage(host, features, { registeredAt = 0, now = Date.now() }
     let named = null;
     for (const token of brandInAddress(address, byToken)) {
       const row = byToken.get(token).find(claims) || byToken.get(token)[0];
-      const common = isCommon(token);
+      const common = isCommon(token, byToken);
       if (common && !claims(row)) continue;
       if (!named || (named.common && !common)) named = { row, common };
     }
@@ -127,7 +146,7 @@ export function scorePage(host, features, { registeredAt = 0, now = Date.now() }
     // site or a namesake, so there the claim alone says nothing.
     const namesake = claimed.has(fold(own)) && !CHEAP_TLDS.has(ending);
     const claim = named && claims(named.row) ? named.row
-      : [...claimed].filter((token) => !isCommon(token)).map((token) => byToken.get(token)[0])[0];
+      : [...claimed].filter((token) => !isCommon(token, byToken)).map((token) => byToken.get(token)[0])[0];
     if (claim && !namesake) add('claimsBrand', about(claim));
     if (CHEAP_TLDS.has(ending)) add('cheapEnding', { ending });
   }
