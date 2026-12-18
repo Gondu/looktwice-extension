@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 17 December 2026 (version 0.1.0)
+Last updated: 17 December 2026 (version 0.2.0)
 
 LookTwice checks websites on your computer. It doesn't collect, send or sell
 anything about you or your browsing.
@@ -28,13 +28,28 @@ If the list hasn't changed, the request carries a short tag that marks which
 version LookTwice already has, and nothing is downloaded. Everyone with that
 version sends the same tag.
 
-**Only when you click:** the warning page has links to Google Safe Browsing,
+**Only when you click "Check domain age":** LookTwice asks the registry that
+manages that web address when it was registered. For `example.com` that's
+Verisign. The registry sees the domain name (not the page) and your IP address.
+No cookies, referrer or identifier are sent. The button is in the amber caution
+and in the toolbar popup.
+
+**Only when you click a link:** the warnings have links to Google Safe Browsing,
 VirusTotal, ScamAdviser and BBB Scam Tracker. Opening one shares the site's
-name with that service. The page says so next to the links.
+name with that service. The text next to the links says so.
 
 **Nothing else.** No analytics, telemetry, error reports, accounts or unique
 IDs. LookTwice never sends the addresses you visit, page content, or hashes of
-them.
+them on its own.
+
+## What LookTwice reads on web pages
+
+A small script looks at each page after it has loaded, on your computer. If the
+page isn't a shop or a payment page, it stops there. On a shop, it passes a
+short summary to LookTwice's own background process: the shop's name for
+itself, how many prices are marked down, and yes/no answers such as "shows a
+phone number". It never reads form fields, such as your name, password or card
+number. The summary is used once to work out the score and isn't kept.
 
 ## What LookTwice stores on your computer
 
@@ -45,18 +60,33 @@ All of it is kept in Chrome's storage for LookTwice. Web pages can't read it.
   worked, the version tag from each host, and which notices were shown.
 - **Sites you chose to open anyway:** the domain and the date you chose it.
   Remove them in LookTwice's settings.
+- **Shops you trust:** the domain and date of shops you turned caution warnings
+  off for. Remove them in LookTwice's settings.
 - **A random number:** LookTwice's warning page uses it to make sure a warning
   came from LookTwice. It never leaves your computer.
+
+Kept in memory only, and gone when you close Chrome:
+
+- **Shops that got a caution:** the domain, the reasons, and the time. This is
+  what makes the reminder appear on the shop's other pages.
+- **Domain ages you looked up**, so the registry is asked only once.
+- **The address of a page that hid the caution**, so you can go back to it.
+
+Anything from Incognito windows is forgotten when you close the last one.
 
 LookTwice doesn't store your browsing history.
 
 ## How this is enforced
 
 - The extension's security policy (in `extension/manifest.json`) lets it
-  connect only to the four list hosts above. Chrome blocks any other address.
+  connect only to the four list hosts above and to the official domain
+  registries. Chrome blocks any other address. The registries are in
+  `extension/data/rdap.js`.
 - An automated test (`python3 tests/run.py`, "privacy") records every request
   LookTwice makes in a full test run. It fails if any goes to an unexpected
-  address.
+  address, or if a registry is asked without a click.
+- The same test looks through everything stored on disk. It fails if a visited
+  shop is in it.
 - Another test checks the list request's headers. It fails if the request
   carries cookies, a referrer or an origin.
 

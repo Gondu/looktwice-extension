@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.0 (milestone 2, unreleased)
+
+The amber caution for shops that look fake but aren't on the scam list.
+
+- Scores shop pages on your computer: brand names in the address, names the
+  page claims, prices, payment methods and contact details. One sign alone is
+  never enough.
+- Shows the caution on the first page, a small reminder on every later page
+  (also on sites that change pages without reloading), and the full caution
+  again at checkout.
+- If a page deletes or covers the caution, LookTwice shows it as a full page.
+- "Check domain age" asks the domain's registry when it was registered. Only
+  after a click.
+- Settings: "Stop warnings" for a shop you know, "Warn again" to undo it, and
+  "Show a test warning" to see the red warning on a made-up address.
+- The toolbar popup shows why a shop got a caution.
+- A listed site that loads from its own offline cache is now caught when its
+  page is checked, if the page is a shop.
+- The official sites of about 3,000 brands and very popular sites never get a
+  warning, red or amber.
+- The reminder can no longer be reached by a page that registers a custom HTML
+  tag with the reminder's name.
+- `tests/demo.py`: a harmless fake shop on your own computer.
+
+Permissions: unchanged.
+
+Privacy: shops that got a caution are kept in memory until Chrome closes. Shops
+you trust are stored. The registry of a domain is contacted only when you click
+"Check domain age".
+
 ## 0.1.0 (milestone 1, unreleased)
 
 First version: the red warning.
