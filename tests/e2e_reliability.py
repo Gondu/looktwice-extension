@@ -109,8 +109,24 @@ def restart_tests(r):
         return {'first page': 'blocked, no request sent', 'choices': 'kept', 'flagged shops': 'forgotten, not on disk', 'in sync': r.in_sync()}
     r.check('restart: protected from the first page, choices kept, flagged shops forgotten', normal)
 
+    # Before the crash tests: after a crash Chrome restores no tabs by itself.
+    def restored():
+        tabs = [r.page('http://%s/cart?id=7' % SCAM), r.page('http://scam-later.test/')]
+        assert tabs[0].url().startswith(BLOCKED) and not tabs[1].url().startswith(EXT)
+        time.sleep(4)  # Chrome saves its open tabs a few seconds late
+        r.serve(['scam-c.test', 'scam-later.test'])
+        b = r.restart(extra_args=['--restore-last-session'])
+        urls = lambda: [t['url'] for t in b.send('Target.getTargets')['targetInfos'] if t['type'] == 'page']
+        p = r.page(EXT + '/pages/options.html')
+        r.check_now(p)
+        wait_until(lambda: sum(u.startswith(BLOCKED) for u in urls()) >= 2, what='both tabs on the warning: %r' % urls())
+        assert any(u.endswith('/cart?id=7') for u in urls()), urls()
+        p.close()
+        return {'restored warning': 'still a warning', 'restored tab, listed since': 'warning'}
+    r.check('restart: restored tabs show the warning, also if the site was listed since', restored)
+
     def crash_in_update():
-        r.serve(['scam-c.test'])
+        r.serve(['scam-crash.test'])
         r.set_meta(lastSuccessAt=(time.time() - 1.1 * DAY) * 1000, lastAttemptAt=0)
         gate = threading.Event()
         r.servers.list_host(LIST_HOSTS[0]).gate = gate
@@ -122,8 +138,8 @@ def restart_tests(r):
         gate.set()
         r.servers.list_host(LIST_HOSTS[0]).gate = None
         assert r.blocked('http://%s/' % SCAM), 'old list still blocks'
-        r.wait_listed('scam-c.test')
-        assert r.blocked('http://scam-c.test/')
+        r.wait_listed('scam-crash.test')
+        assert r.blocked('http://scam-crash.test/')
         return {'after the crash': 'old list still blocks', 'new list': 'arrives by itself', 'in sync': r.in_sync()}
     r.check('crash: Chrome dies in the middle of a list download', crash_in_update)
 
@@ -158,21 +174,6 @@ def restart_tests(r):
             r.in_sync()
         return {'restarts with a new list waiting': 4}
     r.check('restart: the startup work never undoes a list that arrives at the same time', overlap)
-
-    def restored():
-        tabs = [r.page('http://%s/cart?id=7' % SCAM), r.page('http://scam-later.test/')]
-        assert tabs[0].url().startswith(BLOCKED) and not tabs[1].url().startswith(EXT)
-        time.sleep(4)  # Chrome saves its open tabs a few seconds late
-        r.serve(['scam-c.test', 'scam-later.test'])
-        b = r.restart(extra_args=['--restore-last-session'])
-        urls = lambda: [t['url'] for t in b.send('Target.getTargets')['targetInfos'] if t['type'] == 'page']
-        p = r.page(EXT + '/pages/options.html')
-        r.check_now(p)
-        wait_until(lambda: sum(u.startswith(BLOCKED) for u in urls()) >= 2, what='both tabs on the warning: %r' % urls())
-        assert any(u.endswith('/cart?id=7') for u in urls()), urls()
-        p.close()
-        return {'restored warning': 'still a warning', 'restored tab, listed since': 'warning'}
-    r.check('restart: restored tabs show the warning, also if the site was listed since', restored)
 
 
 def fault_tests(r):
