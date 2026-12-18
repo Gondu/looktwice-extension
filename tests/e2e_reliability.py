@@ -86,7 +86,7 @@ def restart_tests(r):
             wait_until(lambda: has_caution(p), what='caution')
         p.goto(EXT + '/pages/options.html')
         p.click('Stop caution warnings for francescas-trusted.com')
-        wait_until(lambda: 'francescas-trusted.com' in r.storage().get('trusted', {}), what='trusted')
+        wait_until(lambda: list(r.storage().get('trusted', {})) == ['francescas-trusted.com'], what='trusted')
         p.close()
         return {'continued': 'scam-a.test', 'trusted': 'francescas-trusted.com', 'flagged': 'francescas-flagged.com'}
     r.check('setup: one site continued, one shop trusted, one shop flagged', setup)
@@ -342,10 +342,10 @@ def fault_tests(r):
         tab = lambda: r.sw('chrome.tabs.query({windowId: %d}).then(t => t[0].url || "")' % win)
         wait_until(lambda: tab().startswith(BLOCKED), what='red warning in Incognito')
         r.sw("chrome.tabs.query({windowId: %d}).then(t => chrome.tabs.update(t[0].id, {url: 'http://francescas-secret.com/'})).then(() => 1)" % win)
-        flagged = lambda: sorted(r.sw('chrome.storage.session.get("cautions").then(s => Object.keys(s.cautions || {}))'))
-        wait_until(lambda: 'francescas-secret.com' in flagged(), what='caution in Incognito')
+        flagged = lambda: r.sw('chrome.storage.session.get("cautions").then(s => Object.keys(s.cautions || {}).includes("francescas-secret.com"))')
+        wait_until(flagged, what='caution in Incognito')
         r.sw('chrome.windows.remove(%d).then(() => 1)' % win)
-        wait_until(lambda: 'francescas-secret.com' not in flagged(), what='forgotten')
+        wait_until(lambda: not flagged(), what='forgotten')
         scripts = r.sw('chrome.scripting.getRegisteredContentScripts()')
         assert 'francescas-secret' not in json.dumps([scripts, r.storage()]), scripts
         return {'red and amber': 'work', 'after closing the window': 'nothing remembered'}
