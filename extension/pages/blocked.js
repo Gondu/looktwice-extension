@@ -38,7 +38,8 @@ async function main() {
   const actions = document.getElementById('actions');
   const confirm = document.getElementById('confirm');
   const error = document.getElementById('error');
-  document.getElementById('confirm-text').textContent = t('continueConfirm', info.entry);
+  document.getElementById('confirm-text').textContent = t(
+    chrome.extension.inIncognitoContext ? 'continueConfirmIncognito' : 'continueConfirm', info.entry);
 
   document.getElementById('leave').addEventListener('click', leave);
   document.getElementById('continue').addEventListener('click', () => {

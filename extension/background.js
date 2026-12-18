@@ -14,7 +14,7 @@ import { LIST_SOURCES, LIST_INFO, LIMITS, TIMING, AGE_LOOKUP, TEST_DOMAIN } from
 import { hostnameOf, findListed, isValidDomain } from './lib/hostname.js';
 import { isNeverFlag } from './lib/neverflag.js';
 import { parseList, decideUpdate } from './lib/listparse.js';
-import { buildRules, reminderMatches, ALL_RULE_IDS, RULE_IDS } from './lib/rules.js';
+import { buildRules, allowRules, reminderMatches, ALL_RULE_IDS, RULE_IDS } from './lib/rules.js';
 import { checkMessage, senderKind } from './lib/messages.js';
 import { splitHost } from './lib/address.js';
 import { scorePage, isWellKnown } from './lib/score.js';
@@ -23,6 +23,11 @@ import { checkLinks } from './lib/links.js';
 import { ageLookupUrl, registrationTime } from './lib/rdap.js';
 import * as state from './lib/state.js';
 import * as session from './lib/session.js';
+
+// Incognito windows have a LookTwice worker of their own. It answers the pages
+// there and writes nothing to disk. The normal worker does everything else:
+// the list, the blocking rules (Chrome uses them in all windows) and notices.
+const { INCOGNITO } = session;
 
 const EXT_ORIGIN = self.location.origin;
 const BLOCKED_PAGE = `${EXT_ORIGIN}/pages/blocked.html`;
@@ -40,10 +45,12 @@ chrome.runtime.onInstalled.addListener(() => run(start()));
 chrome.runtime.onStartup.addListener(() => run(start()));
 chrome.alarms.onAlarm.addListener((alarm) => run(onAlarm(alarm)));
 chrome.runtime.onMessage.addListener(onMessage);
-chrome.permissions.onRemoved.addListener(() => run(inTurn(checkAccess)));
-chrome.permissions.onAdded.addListener(() => run(inTurn(checkAccess)));
-chrome.windows.onRemoved.addListener(() => run(onWindowClosed()));
-chrome.tabs.onRemoved.addListener((tabId) => run(session.removeHidden(tabId)));
+chrome.tabs.onRemoved.addListener((tabId) => run(onTabClosed(tabId)));
+chrome.storage.onChanged.addListener(onStorageChanged);
+if (!INCOGNITO) {
+  chrome.permissions.onRemoved.addListener(() => run(inTurn(checkAccess)));
+  chrome.permissions.onAdded.addListener(() => run(inTurn(checkAccess)));
+}
 
 function run(promise) {
   promise.catch((err) => console.error('LookTwice:', err));
@@ -74,7 +81,7 @@ let starting = null;
 
 /** Once each time the worker starts. */
 function start() {
-  starting ??= doStart();
+  starting ??= INCOGNITO ? inTurn(syncPasses) : doStart();
   return starting;
 }
 
@@ -177,7 +184,6 @@ async function doUpdate() {
     }
     const result = await inTurn(() => install(res, source, now));
     await chrome.alarms.clear(ALARM_RETRY);
-    if (result.status === 'updated') await sweepTabs(); // sites listed while they were open
     return result;
   }
   return inTurn(async () => {
@@ -186,6 +192,13 @@ async function doUpdate() {
     meta.lastError = 'unreachable';
     return finish(meta, await state.getList(), { status: 'failed', errors });
   });
+}
+
+/** A new list is in place, possibly stored by LookTwice's other worker. */
+function onStorageChanged(changes, area) {
+  if (area !== 'local' || !changes.list) return;
+  listedCache = null;
+  run(sweepTabs()); // sites listed while they were open
 }
 
 async function planRetry(failures) {
@@ -219,8 +232,7 @@ async function install(res, source, now) {
 
   const list = { version: parsed.version, modified: parsed.modified, fetchedAt: now, source, domains: parsed.domains };
   await applyRules(list.domains, Object.keys(await state.getExceptions()), meta.token);
-  await state.setList(list);
-  listedCache = null;
+  await state.setList(list); // open tabs are checked in onStorageChanged
   meta.etags = res.etag ? { [url]: res.etag } : {};
   meta.lastChangeAt = now;
   const count = list.domains.length;
@@ -302,7 +314,7 @@ async function rebuildRules() {
 async function sweepTabs() {
   const listed = await getListed();
   if (listed.size === 0) return 0;
-  const [exceptions, meta] = await Promise.all([state.getExceptions(), state.getMeta()]);
+  const { token } = await state.getMeta();
   const tabs = await chrome.tabs.query({});
   let count = 0;
   for (const tab of tabs) {
@@ -310,9 +322,9 @@ async function sweepTabs() {
     const url = tab.pendingUrl || tab.url;
     const host = hostnameOf(url);
     const entry = host && findListed(host, listed);
-    if (!entry || exceptions[entry]) continue;
+    if (!entry || await chosen(host, tab.id)) continue;
     try {
-      await chrome.tabs.update(tab.id, { url: `${BLOCKED_PAGE}?t=${meta.token}#${url}` });
+      await chrome.tabs.update(tab.id, { url: `${BLOCKED_PAGE}?t=${token}#${url}` });
       count++;
     } catch {
       // The tab closed meanwhile.
@@ -322,6 +334,26 @@ async function sweepTabs() {
 }
 
 // ---- sites the user chose to continue on ----------------------------------
+/** Did the user choose to open this reported site: for good, or in this Incognito tab? */
+async function chosen(host, tabId) {
+  const [exceptions, passes] = await Promise.all([state.getExceptions(), session.getPasses()]);
+  return findListed(host, new Set([...Object.keys(exceptions), ...(passes[tabId] || [])])) !== null;
+}
+
+/** Lets each Incognito tab open the sites the user chose there. Only Incognito uses session rules. */
+async function syncPasses() {
+  const [old, passes] = await Promise.all([chrome.declarativeNetRequest.getSessionRules(), session.getPasses()]);
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: old.map((rule) => rule.id),
+    addRules: Object.entries(passes).flatMap(([tabId, domains], i) => allowRules(domains, 2 * i + 1, Number(tabId))),
+  });
+}
+
+async function onTabClosed(tabId) {
+  await session.removeTab(tabId);
+  if (INCOGNITO) await inTurn(syncPasses);
+}
+
 const setException = (entry, on) => inTurn(async () => {
   const exceptions = await state.getExceptions();
   if (on) exceptions[entry] = { addedAt: Date.now() };
@@ -329,7 +361,7 @@ const setException = (entry, on) => inTurn(async () => {
   await state.setExceptions(exceptions);
   const domains = Object.keys(exceptions);
   await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: [RULE_IDS.ALLOW],
+    removeRuleIds: [RULE_IDS.ALLOW, RULE_IDS.ALLOW_FRAME],
     addRules: buildRules({ domains: [], exceptions: domains, blockedPageUrl: '', token: '' }),
   });
   await syncReminders(domains);
@@ -361,6 +393,8 @@ async function syncScript(id, domains, persist) {
 
 // ---- the amber caution ---------------------------------------------------------
 async function syncCautions() {
+  // Chrome would use the script in normal windows too. In Incognito, every page asks instead.
+  if (INCOGNITO) return;
   await syncScript(CAUTION_REMINDER_ID, Object.keys(await session.getCautions()), false);
 }
 
@@ -388,6 +422,15 @@ async function showCaution(tabId) {
   await chrome.scripting.executeScript({ target: { tabId }, files: [...REMINDER_FILES, 'content/caution.js'] });
 }
 
+/** Which reminder a page gets: 'continued', 'caution' or null. */
+async function reminderFor(sender) {
+  const host = hostnameOf(sender.url);
+  if (host && await chosen(host, sender.tab.id)) return 'continued';
+  return await cautionFor(sender.url) ? 'caution' : null;
+}
+
+const trustedShops = async () => ({ ...(await state.getTrusted()), ...(await session.getTrusted()) });
+
 /** Scores a shop page and shows the caution if it's suspicious. */
 async function checkPage(features, sender) {
   const shop = shopOf(sender.url);
@@ -398,12 +441,12 @@ async function checkPage(features, sender) {
   // offline cache, which Chrome's blocking rules don't see.
   const listed = findListed(shop.host, await getListed());
   if (listed) {
-    if ((await state.getExceptions())[listed]) return;
+    if (await chosen(shop.host, tabId)) return;
     const meta = await state.getMeta();
     await chrome.tabs.update(tabId, { url: `${BLOCKED_PAGE}?t=${meta.token}#${sender.url}` });
     return;
   }
-  if (isWellKnown(shop.domain) || (await state.getTrusted())[shop.domain]) return;
+  if (isWellKnown(shop.domain) || Object.hasOwn(await trustedShops(), shop.domain)) return;
 
   const known = (await session.getCautions())[shop.domain];
   const result = scorePage(shop.host, features, { registeredAt: await session.getAge(shop.domain) });
@@ -413,13 +456,13 @@ async function checkPage(features, sender) {
     return;
   }
   if (!result.amber) return;
-  await session.setCaution(shop.domain, { signs: result.signs, at: Date.now(), incognito: sender.tab.incognito, quiet: false });
+  await session.setCaution(shop.domain, { signs: result.signs, at: Date.now(), quiet: false });
   await inTurn(syncCautions);
   await showCaution(tabId);
 }
 
 /** Asks the domain's registry when it was registered. Only called after a click. */
-async function lookUpAge(domain, incognito) {
+async function lookUpAge(domain) {
   const known = await session.getAge(domain);
   if (known) return known;
   const url = ageLookupUrl(domain);
@@ -430,17 +473,11 @@ async function lookUpAge(domain, incognito) {
       return bytes ? new TextDecoder().decode(bytes) : '';
     });
     const registeredAt = registrationTime(text, domain);
-    if (registeredAt) await session.setAge(domain, registeredAt, incognito);
+    if (registeredAt) await session.setAge(domain, registeredAt);
     return registeredAt;
   } catch {
     return 0; // offline, or the registry didn't answer
   }
-}
-
-async function onWindowClosed() {
-  const windows = await chrome.windows.getAll();
-  if (windows.some((w) => w.incognito)) return;
-  if (await session.forgetIncognito()) await inTurn(syncCautions);
 }
 
 const text = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
@@ -544,7 +581,12 @@ const HANDLERS = {
     const check = await checkBlocked(msg);
     if (!check.ok) return check;
     if (check.test) return { ok: false, reason: 'test' };
-    await setException(check.entry, true);
+    if (INCOGNITO) {
+      await session.addPass(sender.tab.id, check.entry);
+      await inTurn(syncPasses);
+    } else {
+      await setException(check.entry, true);
+    }
     await chrome.tabs.update(sender.tab.id, { url: check.url });
     return { ok: true };
   },
@@ -555,13 +597,15 @@ const HANDLERS = {
   },
 
   async 'reminder:status'(msg, sender) {
-    const host = hostnameOf(sender.url);
-    const exceptions = await state.getExceptions();
-    const entry = host && findListed(host, new Set(Object.keys(exceptions)));
-    if (entry) return { show: true, kind: 'continued' };
-    if (!(await cautionFor(sender.url))) return { show: false, kind: null };
-    await markTab(sender.tab.id);
-    return { show: true, kind: 'caution' };
+    const kind = await reminderFor(sender);
+    if (kind === 'caution') await markTab(sender.tab.id);
+    return { show: kind !== null, kind };
+  },
+
+  async 'incognito:page'(msg, sender) {
+    if (!INCOGNITO || !(await reminderFor(sender))) return { ok: false };
+    await chrome.scripting.executeScript({ target: { tabId: sender.tab.id }, files: REMINDER_FILES });
+    return { ok: true };
   },
 
   async 'page:features'(msg, sender) {
@@ -571,7 +615,7 @@ const HANDLERS = {
 
   async 'caution:info'(msg, sender) {
     const full = sender.url.startsWith(CAUTION_PAGE);
-    const url = full ? (await session.getHidden(sender.tab.id))?.url : sender.url;
+    const url = full ? await session.getHidden(sender.tab.id) : sender.url;
     const caution = url && await cautionFor(url);
     if (!caution) return { show: false };
     const { lead, lines } = describeSigns(caution.signs, text);
@@ -591,7 +635,7 @@ const HANDLERS = {
   async 'caution:age'(msg, sender) {
     const caution = await cautionFor(sender.url);
     if (!caution) return { ok: false };
-    const registeredAt = await lookUpAge(caution.domain, sender.tab.incognito);
+    const registeredAt = await lookUpAge(caution.domain);
     if (!registeredAt) return { ok: false, age: text('ageUnknown') };
     return { ok: true, age: describeAge(registeredAt, text) };
   },
@@ -599,19 +643,19 @@ const HANDLERS = {
   async 'caution:tampered'(msg, sender) {
     const caution = await cautionFor(sender.url);
     if (!caution || caution.quiet) return { ok: false };
-    await session.setHidden(sender.tab.id, { url: sender.url, incognito: sender.tab.incognito });
+    await session.setHidden(sender.tab.id, sender.url);
     await chrome.tabs.update(sender.tab.id, { url: CAUTION_PAGE });
     return { ok: true };
   },
 
   async 'caution:return'(msg, sender) {
     // The user saw the full page and wants to go on: don't take over again.
-    const hidden = await session.getHidden(sender.tab.id);
-    const shop = hidden && shopOf(hidden.url);
+    const url = await session.getHidden(sender.tab.id);
+    const shop = url && shopOf(url);
     if (!shop) return { ok: false };
     await session.setCaution(shop.domain, { quiet: true });
     await session.removeHidden(sender.tab.id);
-    await chrome.tabs.update(sender.tab.id, { url: hidden.url });
+    await chrome.tabs.update(sender.tab.id, { url });
     return { ok: true };
   },
 
@@ -626,15 +670,14 @@ const HANDLERS = {
         site = { state: 'unsupported' };
       } else {
         const entry = findListed(host, await getListed());
-        const exceptions = await state.getExceptions();
         const caution = entry ? null : await cautionFor(msg.url);
         const shop = shopOf(msg.url);
         if (entry) {
-          site = { state: exceptions[entry] ? 'continued' : 'listed', host, entry };
+          site = { state: await chosen(host, msg.tabId) ? 'continued' : 'listed', host, entry };
         } else if (caution) {
           site = { state: 'caution', host, ...describeSigns(caution.signs, text) };
         } else {
-          site = { state: shop && (await state.getTrusted())[shop.domain] ? 'trusted' : 'clear', host };
+          site = { state: shop && Object.hasOwn(await trustedShops(), shop.domain) ? 'trusted' : 'clear', host };
         }
         const registeredAt = shop ? await session.getAge(shop.domain) : 0;
         site.age = registeredAt ? describeAge(registeredAt, text) : null;
@@ -648,7 +691,7 @@ const HANDLERS = {
     const tab = await chrome.tabs.get(msg.tabId);
     const shop = shopOf(tab.url || '');
     if (!shop) return { ok: false, age: text('ageUnknown') };
-    const registeredAt = await lookUpAge(shop.domain, tab.incognito);
+    const registeredAt = await lookUpAge(shop.domain);
     if (!registeredAt) return { ok: false, age: text('ageUnknown') };
     // A new address can tip the score, so the page is checked once more.
     await chrome.tabs.sendMessage(tab.id, { type: 'recheck' }, { frameId: 0 }).catch(() => {});
@@ -662,7 +705,7 @@ const HANDLERS = {
     return {
       exceptions: rows(await state.getExceptions(), 'addedAt'),
       cautions: rows(await session.getCautions(), 'at'),
-      trusted: rows(await state.getTrusted(), 'addedAt'),
+      trusted: rows(await trustedShops(), 'addedAt'),
       list: await listSummary(),
     };
   },
@@ -671,7 +714,8 @@ const HANDLERS = {
     const cautions = await session.getCautions();
     if (!Object.hasOwn(cautions, msg.domain)) return { ok: false };
     await inTurn(async () => {
-      await state.setTrusted({ ...(await state.getTrusted()), [msg.domain]: { addedAt: Date.now() } });
+      if (INCOGNITO) await session.setTrusted(msg.domain, true);
+      else await state.setTrusted({ ...(await state.getTrusted()), [msg.domain]: { addedAt: Date.now() } });
       await session.removeCaution(msg.domain);
       await syncCautions();
     });
@@ -683,6 +727,7 @@ const HANDLERS = {
       const trusted = await state.getTrusted();
       delete trusted[msg.domain];
       await state.setTrusted(trusted);
+      await session.setTrusted(msg.domain, false);
     });
     return { ok: true };
   },

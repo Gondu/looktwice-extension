@@ -1,5 +1,6 @@
 import { test, eq, ok } from './harness.js';
 import { checkMessage, senderKind } from '/extension/lib/messages.js';
+import { LIMITS } from '/extension/lib/config.js';
 
 const ID = 'afpenomnkglpemhdnbikjnklpeolcekl';
 const ORIGIN = `chrome-extension://${ID}`;
@@ -29,7 +30,7 @@ test('messages: only exact shapes from the right sender pass', () => {
   eq(checkMessage({ type: 'blocked:continue', token: 'nope', url: 'http://a.example/' }, 'blocked'), null, 'bad token');
   eq(checkMessage({ type: 'blocked:continue', token, url: 'http://a.example/', extra: 1 }, 'blocked'), null, 'extra key');
   eq(checkMessage({ type: 'blocked:continue', token }, 'blocked'), null, 'missing key');
-  eq(checkMessage({ type: 'blocked:continue', token, url: 'x'.repeat(9000) }, 'blocked'), null, 'too long');
+  eq(checkMessage({ type: 'blocked:continue', token, url: 'x'.repeat(LIMITS.maxUrlLength + 1) }, 'blocked'), null, 'too long');
   eq(checkMessage({ type: 'settings:remove', domain: 'not a domain' }, 'options'), null);
   ok(checkMessage({ type: 'settings:remove', domain: 'a.example' }, 'options'));
   eq(checkMessage({ type: 'settings:remove', domain: 'a.example' }, 'content'), null);

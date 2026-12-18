@@ -16,6 +16,7 @@ function hasExactKeys(msg, keys) {
   return own.length === keys.length && keys.every((k) => Object.prototype.hasOwnProperty.call(msg, k));
 }
 
+const isTab = (v) => Number.isInteger(v) && v >= -1; // -1: no tab
 const isBool = (v) => typeof v === 'boolean';
 const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 10000;
 const FEATURES = {
@@ -47,8 +48,9 @@ const SCHEMAS = {
   'caution:tampered': [['content'], {}],
   'caution:return': [['caution'], {}],
   'reminder:status': [['content'], {}],
-  'popup:status': [['popup'], { url: (v) => typeof v === 'string' && v.length <= LIMITS.maxUrlLength }],
-  'popup:age': [['popup'], { tabId: (v) => Number.isInteger(v) && v >= 0 }],
+  'incognito:page': [['content'], {}],
+  'popup:status': [['popup'], { url: (v) => typeof v === 'string' && v.length <= LIMITS.maxUrlLength, tabId: isTab }],
+  'popup:age': [['popup'], { tabId: isTab }],
   'settings:get': [['options'], {}],
   'settings:remove': [['options'], { domain: isValidDomain }],
   'settings:check': [['options'], {}],

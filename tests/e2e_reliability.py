@@ -2,7 +2,8 @@
 
     python3 tests/e2e_reliability.py            all parts
     python3 tests/e2e_reliability.py restart    quitting, crashing and starting Chrome again
-    python3 tests/e2e_reliability.py faults     killed workers, damaged storage, updates, Incognito
+    python3 tests/e2e_reliability.py faults     killed workers, damaged storage, updates
+    python3 tests/e2e_reliability.py incognito  both warnings in Incognito windows, and what stays behind
     python3 tests/e2e_reliability.py stall      list hosts that hang, with Chrome free to stop the worker
 """
 import json
@@ -14,7 +15,7 @@ import shutil
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cdp import CDPError, wait_until  # noqa: E402
+from cdp import CDPError, Page, wait_until  # noqa: E402
 from e2e import BLOCKED, EXT, EXT_ID, FILLER, LISTED, LIST_HOSTS, SCAM, Run, has_reminder, make_list, wait_text  # noqa: E402
 from e2e_amber import CAUTION, REGISTRY, has_caution, has_small_reminder, quiet  # noqa: E402
 import static_checks  # noqa: E402
@@ -70,7 +71,7 @@ class Rig(Run):
         rules = dict(self.sw(RULES))
         want = {1: len(st['list']['domains']) + 1, 2: len(st['list']['domains']) + 1}  # + the test address
         if st.get('exceptions') and isinstance(st['exceptions'], dict):
-            want[3] = len(st['exceptions'])
+            want[3] = want[4] = len(st['exceptions'])
         assert rules == want, 'rules %r, storage %r' % (rules, want)
         return True
 
@@ -335,22 +336,6 @@ def fault_tests(r):
         return {'opened while off': 'sent to the warning when LookTwice is switched on again'}
     r.check('off and on: sites opened while LookTwice was off are caught', off_and_on)
 
-    def incognito():
-        r.extensions_page('chrome.developerPrivate.updateExtensionConfiguration({extensionId: %s, incognitoAccess: true})' % json.dumps(EXT_ID))
-        wait_until(lambda: r.sw('chrome.extension.isAllowedIncognitoAccess()'), what='Incognito allowed')
-        win = r.sw("chrome.windows.create({incognito: true, url: 'http://%s/'}).then(w => w.id)" % SCAM)
-        tab = lambda: r.sw('chrome.tabs.query({windowId: %d}).then(t => t[0].url || "")' % win)
-        wait_until(lambda: tab().startswith(BLOCKED), what='red warning in Incognito')
-        r.sw("chrome.tabs.query({windowId: %d}).then(t => chrome.tabs.update(t[0].id, {url: 'http://francescas-secret.com/'})).then(() => 1)" % win)
-        flagged = lambda: r.sw('chrome.storage.session.get("cautions").then(s => Object.keys(s.cautions || {}).includes("francescas-secret.com"))')
-        wait_until(flagged, what='caution in Incognito')
-        r.sw('chrome.windows.remove(%d).then(() => 1)' % win)
-        wait_until(lambda: not flagged(), what='forgotten')
-        scripts = r.sw('chrome.scripting.getRegisteredContentScripts()')
-        assert 'francescas-secret' not in json.dumps([scripts, r.storage()]), scripts
-        return {'red and amber': 'work', 'after closing the window': 'nothing remembered'}
-    r.check('Incognito: both warnings work, and everything is forgotten with the window', incognito)
-
     def hostile_registry():
         answer = lambda d, **more: json.dumps({'ldhName': d, 'events': [{'eventAction': 'registration', 'eventDate': '2026-12-01T00:00:00Z'}], **more}).encode()
         bad = {'francescas-ra.com': (302, b'', [('Location', 'http://elsewhere.test/track')]),
@@ -372,6 +357,124 @@ def fault_tests(r):
         pop.close()
         return {'redirect, 1 MB, HTML, wrong domain, error': 'all refused, redirect not followed'}
     r.check('registry: broken or hostile answers are refused', hostile_registry)
+
+
+def incognito_tests(r):
+    shop = 'francescas-secret.com'
+    tabs = []
+
+    def private_tab(url):
+        """A new Incognito window, opened by LookTwice because the test connection can't."""
+        before = {t['targetId'] for t in r.browser.send('Target.getTargets')['targetInfos']}
+        r.sw("chrome.windows.create({incognito: true, url: 'about:blank'}).then(() => 1)")
+        new = wait_until(lambda: [t for t in r.browser.send('Target.getTargets')['targetInfos']
+                                  if t['type'] == 'page' and t['targetId'] not in before], what='Incognito window')
+        tabs.append(Page(r.browser, url, target_id=new[0]['targetId']))
+        return tabs[-1]
+
+    def close_all():
+        while tabs:
+            tabs.pop().close()
+        wait_until(lambda: not r.workers(incognito=True), what='the end of Incognito')
+
+    def allow():
+        r.extensions_page('chrome.developerPrivate.updateExtensionConfiguration({extensionId: %s, incognitoAccess: true})' % json.dumps(EXT_ID))
+        wait_until(lambda: r.sw('chrome.extension.isAllowedIncognitoAccess()'), what='Incognito allowed')
+        return {'Allow in Incognito': 'on'}
+    r.check('setup: LookTwice is allowed in Incognito', allow)
+
+    def red():
+        r.servers.clear()
+        p = private_tab('http://scam-a.test/')
+        wait_text(p, 'This site is on a scam list')
+        assert not r.site_hits('scam-a.test')
+        p.click('Continue anyway')
+        wait_text(p, "LookTwice will stop blocking scam-a.test in this Incognito tab and remind you on each of its pages. Your choice isn't saved.")
+        p.click('Open the site anyway')
+        wait_until(lambda: has_reminder(p), what='reminder')
+        p.goto('http://www.scam-a.test/other')
+        wait_until(lambda: has_reminder(p), what='reminder on the next page')
+        other = private_tab('http://scam-a.test/')
+        wait_text(other, 'This site is on a scam list')
+        assert r.blocked('http://scam-a.test/'), 'normal windows still block it'
+        assert 'scam-a.test' not in r.storage().get('exceptions', {})
+        return {'warning': 'shown', 'Continue anyway': 'opens it in that tab only, with a reminder on every page', 'saved': 'nothing'}
+    r.check('Incognito: the red warning shows, and "Continue anyway" counts for that tab only', red)
+
+    def amber():
+        # In the only Incognito window: headless Chrome calls pages in any other one hidden,
+        # and LookTwice doesn't watch the caution while nobody can see it.
+        close_all()
+        p = private_tab('http://%s/' % shop)
+        wait_until(lambda: has_caution(p), what='caution')
+        assert r.sw('chrome.declarativeNetRequest.getSessionRules()') == [], 'no permission left from the last Incognito session'
+        p.goto('http://%s/about' % shop)
+        wait_until(lambda: has_small_reminder(p), what='small reminder on a page without products')
+        p.goto('http://francescas-secret-remove.com/remove')
+        wait_until(lambda: p.url().startswith(CAUTION), timeout=15, what='full page')
+        wait_text(p, 'This may be a fake shop')
+        p.click('Go back to the site')
+        back = lambda: urlsplit(p.url()).hostname == 'francescas-secret-remove.com'
+        wait_until(back, what='back on the site')
+        time.sleep(4)
+        assert back(), 'must not loop after the user chose to go back'
+        return {'caution': 'shown', 'later pages': 'small reminder', 'a page that deletes it': 'full page'}
+    r.check('Incognito: the caution, the reminders and the full page work', amber)
+
+    def separate():
+        p = r.page('http://%s/about' % shop)
+        assert quiet(p, 2), 'a caution from Incognito must not show in normal windows'
+        p.close()
+        kept = r.sw('Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(null), chrome.scripting.getRegisteredContentScripts()])')
+        assert 'secret' not in json.dumps(kept), kept[1:]
+        return {'normal windows know about the shop': False}
+    r.check('Incognito: normal windows learn nothing about it', separate)
+
+    def settings():
+        p = private_tab(EXT + '/pages/options.html')
+        p.click('Stop caution warnings for %s' % shop)
+        wait_until(lambda: 'Shops you trust' in p.texts() and 'Show caution warnings for %s again' % shop in json.dumps(p.eval(
+            "[...document.querySelectorAll('button')].map(b => b.ariaLabel)")), what='trusted')
+        assert 'trusted' not in r.storage(), r.storage().get('trusted')
+        p.goto('http://%s/' % shop)
+        assert quiet(p), 'trusted for this Incognito session'
+        return {'Stop warnings': 'works until the last Incognito window closes'}
+    r.check('Incognito: choices in settings count there and are not saved', settings)
+
+    def listed_meanwhile():
+        p = private_tab('http://scam-late.test/')
+        r.servers.clear()
+        r.serve(['scam-late.test'])
+        pop = r.page(EXT + '/pages/options.html')
+        assert r.check_now(pop)['status'] == 'updated'
+        pop.close()
+        wait_text(p, 'This site is on a scam list')
+        downloads = len(r.servers.seen(host=LIST_HOSTS[0]))
+        assert downloads == 1, '%d downloads' % downloads
+        return {'a site listed while it was open': 'sent to the warning', 'downloads': 'only by normal windows'}
+    r.check('Incognito: uses the same list, without a download of its own', listed_meanwhile)
+
+    def forgotten():
+        close_all()
+        p = private_tab('http://%s/about' % shop)
+        assert quiet(p, 2), 'the old caution is gone'
+        p.goto('http://%s/' % shop)
+        wait_until(lambda: has_caution(p), what='caution: no longer trusted')
+        p.goto('http://scam-a.test/')
+        wait_text(p, 'This site is on a scam list')
+        close_all()
+        r.browser.close()
+        found = []
+        for folder, _, names in os.walk(os.path.join(r.tmp, 'profile')):
+            for name in names:
+                with open(os.path.join(folder, name), 'rb') as f:
+                    data = f.read()
+                if b'francescas-secret' in data or 'francescas-secret'.encode('utf-16-le') in data:
+                    # Not LookTwice's: the normal window above opened the shop too.
+                    found.append(os.path.relpath(os.path.join(folder, name), os.path.join(r.tmp, 'profile')))
+        assert not [f for f in found if 'xtension' in f or EXT_ID in f], found
+        return {'after the last window closes': 'cautions, choices and permissions are gone', "in LookTwice's files on disk": 'nothing'}
+    r.check('Incognito: everything is forgotten with the last window, and nothing reaches the disk', forgotten)
 
 
 def stall_tests(r):
@@ -401,7 +504,7 @@ def main(part):
     try:
         r = Rig(watch_workers=part != 'stall')
         print('Reliability tests: %s. Working folder %s' % (part, r.tmp), flush=True)
-        {'restart': restart_tests, 'faults': fault_tests, 'stall': stall_tests}[part](r)
+        {'restart': restart_tests, 'faults': fault_tests, 'incognito': incognito_tests, 'stall': stall_tests}[part](r)
     finally:
         if r:
             r.browser.close()
@@ -412,7 +515,7 @@ def main(part):
 
 if __name__ == '__main__':
     failed = 0
-    for part in sys.argv[1:] or ('restart', 'faults', 'stall'):
+    for part in sys.argv[1:] or ('restart', 'faults', 'incognito', 'stall'):
         run = main(part)
         bad = sum(not x['ok'] for x in run.results)
         print('\n%d passed, %d failed' % (len(run.results) - bad, bad))

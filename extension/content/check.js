@@ -194,6 +194,8 @@
 
   const whenIdle = (fn) => requestIdleCallback(() => fn(), { timeout: 2000 });
   function start() {
+    // Incognito windows have no list of flagged sites to load the reminder on, so each page asks.
+    if (chrome.extension.inIncognitoContext) whenIdle(() => chrome.runtime.sendMessage({ type: 'incognito:page' }).catch(() => {}));
     whenIdle(check);
     setTimeout(() => whenIdle(check), 3000); // shops often fill in products late
   }

@@ -1,5 +1,5 @@
 import { test, eq, ok } from './harness.js';
-import { buildRules, reminderMatches, RULE_IDS } from '/extension/lib/rules.js';
+import { buildRules, allowRules, reminderMatches, RULE_IDS } from '/extension/lib/rules.js';
 
 const page = 'chrome-extension://afpenomnkglpemhdnbikjnklpeolcekl/pages/blocked.html';
 const token = '0123456789abcdef0123456789abcdef';
@@ -21,7 +21,15 @@ test('rules: exceptions get a higher-priority allow rule', () => {
   const allow = rules.find((r) => r.id === RULE_IDS.ALLOW);
   ok(allow);
   ok(allow.priority > rules[0].priority);
-  eq(allow.condition.requestDomains, ['a.example']);
+  eq(allow.condition, { requestDomains: ['a.example'], resourceTypes: ['main_frame'] });
+  eq(rules.find((r) => r.id === RULE_IDS.ALLOW_FRAME).condition,
+    { requestDomains: ['a.example'], initiatorDomains: ['a.example'], resourceTypes: ['sub_frame'] }, 'frames only inside the site itself');
+});
+
+test('rules: a choice in an Incognito tab counts for that tab only', () => {
+  const rules = allowRules(['a.example'], 7, 42);
+  eq(rules.map((r) => r.id), [7, 8]);
+  for (const rule of rules) eq(rule.condition.tabIds, [42]);
 });
 
 test('rules: nothing to block means no rules', () => {

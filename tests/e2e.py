@@ -111,12 +111,12 @@ class Run:
         except CDPError:
             pass
 
-    def sw(self, expr, timeout=30):
-        """Evaluate in LookTwice's service worker, once it's running."""
+    def sw(self, expr, timeout=30, incognito=False):
+        """Evaluate in LookTwice's service worker, once it's running. Incognito windows have their own."""
         b = self.browser
         deadline = time.time() + 10
         while time.time() < deadline:
-            targets = self.workers()
+            targets = self.workers(incognito)
             if not targets:
                 time.sleep(0.2)
                 continue
@@ -177,9 +177,12 @@ class Run:
         wait_until(lambda: not self.workers(), what='worker stopped')
         p.close()
 
-    def workers(self):
+    def workers(self, incognito=None):
+        """LookTwice's running workers: all, only the normal one, or only Incognito's."""
+        normal = self.browser.send('Target.getBrowserContexts')['defaultBrowserContextId']
         return [t for t in self.browser.send('Target.getTargets')['targetInfos']
-                if t['type'] == 'service_worker' and t['url'].startswith(EXT + '/')]
+                if t['type'] == 'service_worker' and t['url'].startswith(EXT + '/')
+                and incognito in (None, t.get('browserContextId') != normal)]
 
     def storage(self):
         return self.sw('chrome.storage.local.get(null)')
@@ -356,16 +359,18 @@ def main():
         r.check('red: typing a listed address shows the warning, and the site gets no request', red_typed)
 
         def red_variants():
-            seen = {}
-            for url in ['http://www.%s/' % SCAM, 'http://FRANCESCASONLINESALE.COM/', 'http://%s./' % SCAM,
-                        'https://%s/checkout' % SCAM, 'http://deep.sub.%s/x' % SCAM, 'http://scam-a.test/']:
+            urls = ['http://www.%s/' % SCAM, 'http://FRANCESCASONLINESALE.COM/', 'http://%s./' % SCAM, 'https://%s/checkout' % SCAM,
+                    'http://deep.sub.%s/x' % SCAM, 'http://scam-a.test/', 'http://my_shop.%s/' % SCAM, 'http://-shop-.%s/' % SCAM,
+                    'http://a!b.%s/' % SCAM, 'http://user:pass@%s:8080/' % SCAM, 'http://%s/?q=%s' % (SCAM, 'a' * 10000),
+                    'http://%s/#%s' % (SCAM, 'a' * 1000000)]
+            for url in urls:
                 r.servers.clear()
                 tab.goto(url)
-                seen[url] = tab.url().startswith(BLOCKED)
-                assert r.site_hits(urlsplit(url).hostname.lower().rstrip('.')) == [], url
-            assert all(seen.values()), seen
-            return seen
-        r.check('red: subdomains, capitals, trailing dot and https are all caught', red_variants)
+                assert tab.url().startswith(BLOCKED), url[:80]
+                wait_text(tab, 'This site is on a scam list', timeout=5)
+                assert r.servers.seen() == [], url[:80]
+            return {'addresses tried': len(urls), 'longest': max(map(len, urls))}
+        r.check('red: subdomains, capitals, odd characters, very long addresses and https all show the warning', red_variants)
 
         def red_links():
             r.servers.clear()
@@ -436,7 +441,7 @@ def main():
             st = r.storage()
             assert list(st['exceptions']) == [SCAM], st['exceptions']
             rules = r.sw('chrome.declarativeNetRequest.getDynamicRules().then(rs => rs.map(x => x.id))')
-            assert rules == [1, 2, 3], rules
+            assert rules == [1, 2, 3, 4], rules
             box = reminder_box(tab)
             assert box and box['x'] > 640 and box['y'] < 40 and box['width'] > 200, box
             return {'exception': SCAM, 'reminder_box': box}
@@ -456,6 +461,24 @@ def main():
             out['http://francescas.com/'] = 'none'
             return out
         r.check('reminder: on every page of that site, also with a strict page CSP, and on no other site', reminder_everywhere)
+
+        def frames():
+            hits = lambda: [x['path'] for x in r.site_hits(SCAM) if 'frame' in x['path']]
+            add = "document.body.append(Object.assign(document.createElement('iframe'), {src: '//%s/%s'})); true"
+            p = r.page('http://%s/' % SCAM)
+            r.servers.clear()
+            p.eval(add % (SCAM, 'own-frame'))
+            wait_until(hits, what="the site's own frame")
+            p.goto('http://links.test/')
+            r.servers.clear()
+            p.eval(add % (SCAM, 'other-frame'))
+            p.eval(add % ('normal-shop.test', 'unlisted-frame'))
+            wait_until(lambda: r.servers.seen(path='/unlisted-frame'), what='an ordinary frame on the same page')
+            time.sleep(0.5)
+            assert hits() == [], 'another site could find out about the choice'
+            p.close()
+            return {'frame on the site itself': 'loads', 'frame on another site': 'still blocked'}
+        r.check('privacy: other sites cannot find out which sites you chose to open', frames)
 
         def reminder_spa():
             tab.goto('http://%s/spa' % SCAM)
@@ -497,7 +520,7 @@ def main():
         # ---- popup and settings ----------------------------------------------------
         def popup():
             p = r.page(EXT + '/pages/popup.html')
-            q = lambda u: p.eval("chrome.runtime.sendMessage({type: 'popup:status', url: %s}).then(r => r.site.state)" % json.dumps(u))
+            q = lambda u: p.eval("chrome.runtime.sendMessage({type: 'popup:status', url: %s, tabId: -1}).then(r => r.site.state)" % json.dumps(u))
             states = {u: q(u) for u in ['http://%s/' % SCAM, 'http://scam-a.test/', 'http://normal-shop.test/',
                                         BLOCKED + '?t=x#http://scam-a.test/', 'chrome://settings/']}
             assert list(states.values()) == ['continued', 'listed', 'clear', 'blocked', 'unsupported'], states
