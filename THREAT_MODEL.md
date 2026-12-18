@@ -1,6 +1,6 @@
 # Threat model
 
-Version 0.3.0 (milestone 3: reliability and more attacks). Updated with each milestone.
+Version 0.4.0 (milestone 4: false alarms and accessibility). Updated with each milestone.
 
 ## What we protect
 
@@ -46,7 +46,7 @@ The list comes from HaGeZi's GitHub repository, or a mirror if GitHub is down.
 | Code hidden in the list | The list is only ever read as domain names. Nothing in it runs or reaches a page as HTML | — |
 | A huge or endless download | Stopped at 5 MB, counted after decompression (tested). Each host gets 20 seconds (tested with hosts that hang before and during the download) | — |
 | A truncated, wrong or garbled file (an error page, another format) | Title, version, date and line-count checks; at most 1% bad lines; strict hostname check (tested) | — |
-| An entry that blocks a whole platform (myshopify.com, github.io, co.uk) | A built-in never-block set drops such entries. Single shops on a platform can still be listed | The set is curated by hand; milestone 4 tests 1,000+ popular sites |
+| An entry that blocks a whole platform (myshopify.com, github.io, co.uk) | A built-in never-block set drops such entries. Single shops on a platform can still be listed | The set is curated by hand. None of Chrome's 10,000 most visited addresses was on the list when compared; further down a few honest sites were ([numbers](docs/FALSE_ALARMS.md)) |
 | A rollback to an old list | Only newer versions are installed (tested) | — |
 | Mass removal or mass addition | A change of more than 40% in size is held until it's still there 48 hours later (tested) | A careful attacker with control of the list could add a few legitimate sites. They would get a red warning, which you can override with "Continue anyway" |
 | A rejected download, then a mirror tried as a fallback | Fallback happens only when a host is unreachable, never after a failed check (tested) | — |
@@ -113,7 +113,9 @@ An unfair caution harms a real shop and teaches you to ignore warnings.
 - The brand, popularity and ending lists are a snapshot from December 2026.
   They change only when LookTwice is updated. A brand that moves to a new
   address could be flagged there until then.
-- Milestone 4 measures false alarms on more than 1,000 real sites.
+- A brand whose name is an everyday word or a person's name counts only if the
+  page uses exactly that name. Before that rule, a real shop was flagged.
+- Measured on 2,541 real websites: [docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md).
 
 ### A dishonest registry answer
 
@@ -121,11 +123,15 @@ A registry's answer is read only for one date, for the domain that was asked
 about. A future or impossible date is ignored. A young age supports other signs
 but can't cause a caution by itself, and an old age never removes one.
 
-## Known limits (milestone 3)
+## Known limits (milestone 4)
 
 - The amber caution understands mostly English pages. Some signs work in other
   European languages, others don't.
-- It hasn't been tested on a large set of real shops yet (milestone 4).
+- A careful fake (normal prices, a phone number, a company name) on an address
+  without the brand's name gets no amber caution. Only the scam list stops it.
+- Many large shops refuse automated browsers, so they couldn't be measured.
+- Accessibility is checked by measurements in Chrome, not yet by a person with a
+  screen reader.
 - It looks at the page you're on. A shop that shows its contact details only
   on another page can get one or two extra points.
 - Scam pages inside another site's frame aren't checked for amber. Listed
@@ -139,5 +145,6 @@ but can't cause a caution by itself, and an old age never removes one.
   trust are lost too. LookTwice then warns again, which is the safe side.
 - Crashes are tested by killing Chrome. A power cut that damages Chrome's own
   files isn't tested.
-- The domain-age lookup is tested against a local stand-in, not yet against
-  the real registries.
+- The domain-age lookup worked with 18 of 19 real registries tried on 17 December
+  2026. Australia's doesn't publish the date. Another 9 endings tried, such as .de
+  and .us, have no such service. LookTwice then says the registry gave no date.

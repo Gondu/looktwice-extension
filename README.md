@@ -16,10 +16,9 @@ What you can count on:
 - **Free.** No account, no ads, no tracking, no paid services.
 - **No upkeep.** The list updates itself once a day while you browse.
 
-> Status: milestone 3 of 5. Both warnings work, and keep working through
-> restarts, crashes and bad connections. Still to come: a false-alarm test on
-> more than 1,000 real sites (4). Until then, expect the amber caution to be
-> wrong now and then.
+> Status: milestone 4 of 5. Both warnings work, and were tried on 2,541 real
+> websites: [how often LookTwice is wrong](docs/FALSE_ALARMS.md). Still to come:
+> a last check of every rule and document (5).
 
 | Red warning: on the scam list | Amber caution: looks fake |
 |---|---|
@@ -132,7 +131,7 @@ enough:
 
 | Sign | Points |
 |---|---|
-| The address uses a brand's name but isn't the brand's site | 3 (2 if the name is an everyday word) |
+| The address uses a brand's name but isn't the brand's site | 3 (2 if the name is an everyday word or a person's name) |
 | The address is almost the same as a brand's | 3 |
 | The page calls itself by a brand's name | 2 |
 | It only seems to accept crypto, wire transfer, Zelle or gift cards | 3 |
@@ -153,7 +152,9 @@ shows it as a full page instead. If you know the shop, open LookTwice's settings
 and click **Stop warnings**.
 
 **It can be wrong, both ways.** An honest shop can look suspicious, and a
-careful fake can look honest. Treat amber as "look twice", not as proof.
+careful fake can look honest. Treat amber as "look twice", not as proof. The
+measured numbers, bad ones included, are in
+[docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md).
 
 **No known problems found** (in the popup): the site isn't on the list. That
 alone doesn't prove a shop is honest. New fake shops appear every day and
@@ -182,11 +183,14 @@ and Google Chrome. It runs:
   site is a harmless local page, and the tests never visit a real website.
 - **Reliability tests:** Chrome is closed, restarted and killed, stored data is
   damaged, list hosts hang, and LookTwice is updated and switched off and on.
+- **Accessibility:** every screen is checked for contrast, names for screen
+  readers, button size, keyboard use, narrow windows and high-contrast mode.
 - **Speed:** page loads with and without LookTwice, on a computer slowed down
   four times.
 
 `python3 tests/check_real_list.py` checks today's real list against LookTwice's
-rules. It downloads the list once.
+rules. It downloads the list once. `python3 tests/check_registries.py` tries the
+domain-age lookup on real registries.
 
 ## How it works
 
