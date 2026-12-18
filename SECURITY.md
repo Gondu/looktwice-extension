@@ -46,7 +46,7 @@ The tests check each rule; `python3 tests/run.py` runs them.
 | Fewest permissions: `declarativeNetRequestWithHostAccess`, `storage`, `alarms`, `scripting`, plus access to http and https sites | Static check fails on any change |
 | No remote code, `eval`, inline scripts or code from a CDN. Downloaded files are data only | Content Security Policy in the manifest, plus a static check of the code |
 | Page text, titles and addresses are never inserted as HTML; text is set with `textContent` only | Static check bans HTML-writing APIs. Chrome's Trusted Types blocks `innerHTML` on LookTwice's pages (tested) |
-| Web pages and other extensions can't message LookTwice | `externally_connectable` is empty (tested) |
+| Web pages and other extensions can't message LookTwice | `externally_connectable` names only LookTwice itself (tested with a second extension) |
 | Every internal message is checked: who sent it (as reported by Chrome) and its exact shape | `extension/lib/messages.js`, unit tests, forged-message tests |
 | Web pages can't read LookTwice's storage | `storage.local.setAccessLevel('TRUSTED_CONTEXTS')` (tested from a page) |
 | The warning page can't be opened, framed or faked by a website | It's reachable only through a per-session random address. It refuses to show inside a frame, and needs a random token LookTwice made (tested) |

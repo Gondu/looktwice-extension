@@ -2,7 +2,8 @@
 
 Measured on 17 and 18 December 2026. A hidden Chrome with LookTwice opened 3,775
 real websites and recorded every warning. Most groups ran before the last rule
-changes. What was recorded was then scored again with the rules of version 1.0.0.
+changes. What was recorded was then scored again with the rules of version 1.0.0,
+and again with those of 1.0.1, with the same result.
 
 ## Amber caution on honest sites
 

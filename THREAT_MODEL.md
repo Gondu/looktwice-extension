@@ -1,6 +1,6 @@
 # Threat model
 
-For version 1.0.0. The proof for each rule is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+For version 1.0.1. The proof for each rule is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## What we protect
 
@@ -23,7 +23,7 @@ Assume every page is hostile.
 | Dodge the list with subdomains, odd characters, a very long address, capitals, a trailing dot, https, links, new tabs, or frames | All tested: each is caught | — |
 | Serve itself from its own offline cache, which Chrome's rules don't see | When a shop or payment page is checked, it's also checked against the scam list, and sent to the red warning (tested) | The page is visible for a moment first. A cached page that doesn't look like a shop isn't caught |
 | Open or embed LookTwice's pages, or fake its warning page | The warning page has a random address that changes every session. Other pages aren't web-accessible. The page refuses frames and needs a token (tested) | A site can draw its own fake "warning" in its own page. That can't change LookTwice's settings |
-| Send messages to LookTwice | Web pages can't (`externally_connectable` is empty). Messages from LookTwice's own scripts are checked for sender and shape | — |
+| Send messages to LookTwice | Web pages and other extensions can't: `externally_connectable` names only LookTwice itself (tested). Messages from LookTwice's own scripts are checked for sender and shape | — |
 | Find out which listed sites you chose to open | The storage is locked to LookTwice's own pages. A listed site you chose still doesn't load inside other sites' frames, so a page can't find out by trying (tested) | — |
 | Inject HTML or script through its address or title | Text is set with `textContent` only; Trusted Types blocks HTML writing (tested) | — |
 | Avoid the amber caution: prices as images, invented contact details, a neutral address, or a design made to score under 5 points | Signs of several kinds, so one trick isn't enough | LookTwice's rules are public, and a careful scammer can design around them. Amber catches the common, careless fakes. "No known problems found" never means "safe" |
@@ -31,8 +31,9 @@ Assume every page is hostile.
 | Press the caution's buttons, or stop you from pressing them | Only real clicks count. LookTwice listens before any page script runs. If a page switches off clicks or wipes LookTwice's listeners, the full page takes over (tested) | — |
 | Feed LookTwice false information about the page | The address always comes from Chrome, never from the page. The page's summary is checked for exact shape and size. The worst result is a wrong caution on the attacker's own site | — |
 | Break the check with page elements named after browser functions | Functions are taken from the browser's originals, not from the page (tested) | — |
-| Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters, every search pattern has a length limit, and there are at most 20 re-checks per page (tested with text made to be slow) | — |
+| Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters, every search pattern has a length limit, and after 20 quick re-checks there is at most one every 10 seconds (tested with text made to be slow and with endless page changes) | — |
 | Use the caution to learn about you | The page can't read it. LookTwice answers only about the page that asks | — |
+| Move you to another page before you can read the full caution | It counts as seen only after it was usable for 2 seconds, or when you close it. Until then the next shop page shows it again (tested) | A page that doesn't look like a shop shows only the small reminder |
 | Hide the small reminder on a later page | Same card as the caution | There's no full-page fallback for the small reminder. At checkout the full caution comes back |
 | Detect that LookTwice is installed | — | A flagged site can see that something was added to its page. Any site can also try to load an address from the public list in a frame and notice that it's blocked. That shows a blocker is at work, as with ad blockers, but not which one, and nothing about you |
 | Exploit a bug in Chrome's renderer | Chrome's sandbox; LookTwice's checks use only data that Chrome's browser process reports | A full Chrome exploit is out of scope |

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 18 December 2026 (version 1.0.0)
+Last updated: 18 December 2026 (version 1.0.1)
 
 LookTwice checks websites on your computer. It doesn't collect, send or sell
 anything about you or your browsing.

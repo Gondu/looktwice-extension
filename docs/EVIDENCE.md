@@ -1,7 +1,7 @@
 # Every rule, with its evidence
 
 LookTwice was built to a list of rules, set before any code was written. This
-page goes through them one by one for version 1.0.0, as checked on 18 December
+page goes through them one by one for version 1.0.1, as checked on 18 December
 2026 on a Mac with Chrome 159.
 
 Names `in this style` with spaces are tests. `python3 tests/run.py` runs all of
@@ -76,7 +76,7 @@ These were in the first plan and were taken out before or during the work.
 | A verdict in one sentence, specific reasons, the list's name, date and link | `red page: reasons and check links are behind "Why", links open only on click, focus starts on Leave`, `amber: an unlisted copy of francescas.com shows the caution, kept in memory only` |
 | Links to check a site yourself that really work, opened only by a click, with a note that they share the address | All four were opened by hand with `example.com` on 18 December 2026. BBB has no address for a single site, so that link opens its search page |
 | "Leave this site" first; continuing is remembered and can be undone | `continue anyway: asks to confirm, opens the site, remembers the choice, shows a reminder`, `settings: "Block again" undoes the choice and the site is blocked again` |
-| A reminder on every page of a flagged site | `reminder: on every page of that site, also with a strict page CSP, and on no other site`, `every page: small reminder on later pages, full caution again at checkout` |
+| A reminder on every page of a flagged site | `reminder: on every page of that site, also with a strict page CSP, and on no other site`, `every page: small reminder on later pages, full caution again at checkout`, `amber: a shop that moves you on at once cannot use up the full caution` |
 | Never "safe" or "verified"; never call an amber site a scam | `wording: never "safe", and amber never says "scam"` |
 | Keyboard, dark mode, reduced motion, no sounds | `keyboard: the red warning works without a mouse`, `keyboard: the caution is the first thing Tab reaches, and Enter leaves the site`, and contrast checks in light and dark. Nothing moves and nothing makes a sound |
 | All text in locale files | `text: every text key exists and is used` |
@@ -89,10 +89,10 @@ Measured three times on an otherwise idle Mac with an M2 chip (`python3 tests/sp
 |---|---|
 | List check under 5 ms | 0.0014 ms in LookTwice's own code. The blocking itself is done by Chrome |
 | Page check under 20 ms at a four times slower processor | 1, 4 and 14 ms in the middle, up to 29 ms. Partly met, see above |
-| Code added to pages under 15 KB compressed | 4.9 KB on every page, 10.4 KB on flagged sites |
+| Code added to pages under 15 KB compressed | 5.0 KB on every page, 10.6 KB on flagged sites |
 | Extension and list under 3 MB | 0.65 MB and 0.17 MB |
 | No delay to page loading | About 1.5 ms. Not met, see above |
-| No polling or permanent background process | Chrome starts LookTwice when it's needed and stops it again: `worker: Chrome may stop the background worker at any time`. At most 20 extra checks per page: `flood: a page that changes its address all the time is not checked each time` |
+| No polling or permanent background process | Chrome starts LookTwice when it's needed and stops it again: `worker: Chrome may stop the background worker at any time`. After 20 quick extra checks on a page, at most one every 10 seconds: `flood: a page that changes its address all the time is not checked each time`, `flood: but a long visit without reloading is still checked, also at the checkout` |
 | List at most once a day, skipped if unchanged | `update: a newer list is installed, and an unchanged list is not downloaded again`. Only failed downloads are tried again sooner |
 
 ## Testing
