@@ -251,11 +251,13 @@ class Page:
         return res['result'].get('value')
 
     def texts(self):
-        """All text in the page, including closed shadow roots."""
+        """All text in the page, including closed shadow roots, but not what is marked hidden."""
         doc = self.send('DOM.getDocument', {'depth': -1, 'pierce': True})['root']
         out = []
 
         def walk(n):
+            if 'hidden' in n.get('attributes', [])[::2]:
+                return
             if n.get('nodeType') == 3 and n.get('nodeValue', '').strip():
                 out.append(n['nodeValue'].strip())
             for key in ('children', 'shadowRoots'):
