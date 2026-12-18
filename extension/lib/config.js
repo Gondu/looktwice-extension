@@ -28,7 +28,7 @@ export const LIMITS = Object.freeze({
 
 export const TIMING = Object.freeze({
   checkEveryMinutes: 24 * 60,
-  fetchTimeoutMs: 30 * 1000,
+  fetchTimeoutMs: 20 * 1000, // under the 30 seconds after which Chrome stops an idle worker
   retryMinutes: Object.freeze([5, 30, 120, 360]),
   staleAfterMs: 7 * 24 * 60 * 60 * 1000,
   deadAfterMs: 30 * 24 * 60 * 60 * 1000,

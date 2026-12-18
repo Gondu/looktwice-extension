@@ -36,18 +36,29 @@ const SITE_ACCESS = { origins: ['http://*/*', 'https://*/*'] };
 
 // ---- startup -------------------------------------------------------------
 // Listeners are registered synchronously so Chrome can wake the worker for them.
-chrome.runtime.onInstalled.addListener((details) => run(onInstalled(details)));
-chrome.runtime.onStartup.addListener(() => run(onStartup()));
+chrome.runtime.onInstalled.addListener(() => run(start()));
+chrome.runtime.onStartup.addListener(() => run(start()));
 chrome.alarms.onAlarm.addListener((alarm) => run(onAlarm(alarm)));
 chrome.runtime.onMessage.addListener(onMessage);
-chrome.permissions.onRemoved.addListener(() => run(checkAccess()));
-chrome.permissions.onAdded.addListener(() => run(checkAccess()));
+chrome.permissions.onRemoved.addListener(() => run(inTurn(checkAccess)));
+chrome.permissions.onAdded.addListener(() => run(inTurn(checkAccess)));
 chrome.windows.onRemoved.addListener(() => run(onWindowClosed()));
 chrome.tabs.onRemoved.addListener((tabId) => run(session.removeHidden(tabId)));
-run(onWake());
 
 function run(promise) {
   promise.catch((err) => console.error('LookTwice:', err));
+}
+
+let turns = Promise.resolve();
+
+/**
+ * Runs jobs that change stored data or blocking rules one after another, so
+ * two jobs can't undo each other's work. A job must not wait for inTurn itself.
+ */
+function inTurn(job) {
+  const result = turns.then(job);
+  turns = result.catch(() => {});
+  return result;
 }
 
 async function lockStorage() {
@@ -59,34 +70,46 @@ async function lockStorage() {
   }
 }
 
-async function onWake() {
-  await lockStorage();
-  await ensureAlarm();
-  const meta = await state.getMeta();
-  const now = Date.now();
-  const due = now - meta.lastSuccessAt > TIMING.checkEveryMinutes * 60 * 1000;
-  const notJustTried = now - meta.lastAttemptAt > 5 * 60 * 1000;
-  if (meta.installedAt && due && notJustTried) await updateList();
+let starting = null;
+
+/** Once each time the worker starts. */
+function start() {
+  starting ??= doStart();
+  return starting;
 }
 
-async function onInstalled() {
+async function doStart() {
   await lockStorage();
+  await ensureAlarm();
+  // Chrome forgets this flag when it closes and when LookTwice is updated or
+  // switched off. Then everything is put back in place from what is stored.
+  const { ready } = await chrome.storage.session.get('ready');
+  const fresh = ready !== true || !(await state.getMeta()).token;
+  if (fresh) {
+    await inTurn(setUp);
+    await sweepTabs();
+    await chrome.storage.session.set({ ready: true });
+  }
+  const meta = await state.getMeta();
+  const due = since(meta.lastSuccessAt) > TIMING.checkEveryMinutes * 60 * 1000;
+  if (due && (fresh || since(meta.lastAttemptAt) > 5 * 60 * 1000)) await updateList();
+}
+
+/** Time since a stored moment. A moment in the future means the clock was changed: don't trust it. */
+function since(time) {
+  const ms = Date.now() - time;
+  return ms < 0 ? Infinity : ms;
+}
+
+async function setUp() {
   const meta = await state.getMeta();
   if (!meta.token) meta.token = state.newToken();
   if (!meta.installedAt) meta.installedAt = Date.now();
+  if (!(await state.getList())) meta.lastSuccessAt = 0; // missing or damaged: download it now
   await state.setMeta(meta);
   await rebuildRules();
   await syncReminders();
-  await ensureAlarm();
-  await checkAccess();
-  await updateList();
-}
-
-async function onStartup() {
-  await lockStorage();
-  await rebuildRules();
-  await syncReminders();
-  await sweepTabs();
+  await syncCautions();
   await checkAccess();
 }
 
@@ -108,80 +131,100 @@ async function ensureAlarm() {
 let listedCache = null;
 
 async function getListed() {
-  if (!listedCache) {
-    const list = await state.getList();
-    listedCache = new Set(list ? list.domains.filter((d) => isValidDomain(d) && !isNeverFlag(d)) : []);
-  }
+  listedCache ??= new Set(await listedDomains());
   return listedCache;
+}
+
+/** The sites on the list. If the stored list is lost, Chrome's blocking rules still have them. */
+async function listedDomains() {
+  let domains = (await state.getList())?.domains;
+  if (!domains) {
+    const [rule] = await chrome.declarativeNetRequest.getDynamicRules({ ruleIds: [RULE_IDS.REDIRECT] });
+    domains = (rule?.condition.requestDomains || []).filter((d) => d !== TEST_DOMAIN);
+  }
+  return domains.filter((d) => isValidDomain(d) && !isNeverFlag(d));
 }
 
 let updating = null;
 
 /** Checks for a new list. Only one check runs at a time. */
 function updateList() {
-  if (!updating) updating = doUpdate().finally(() => { updating = null; });
+  updating ??= doUpdate().finally(() => { updating = null; });
   return updating;
 }
 
 async function doUpdate() {
   const now = Date.now();
-  const current = await state.getList();
-  const meta = await state.getMeta();
-  meta.lastAttemptAt = now;
+  const before = await inTurn(async () => {
+    const meta = await state.getMeta();
+    meta.lastAttemptAt = now;
+    await state.setMeta(meta);
+    return { meta, hasList: Boolean(await state.getList()) };
+  });
   const errors = [];
-
-  for (let i = 0; i < LIST_SOURCES.length; i++) {
-    const url = LIST_SOURCES[i];
+  for (let source = 0; source < LIST_SOURCES.length; source++) {
+    // Planned before each download, so there is a next try even if Chrome
+    // stops the worker halfway. Calling Chrome also keeps the worker awake.
+    await planRetry(before.meta.failures);
     let res;
     try {
-      res = await download(url, current ? meta.etags[url] : null);
+      const url = LIST_SOURCES[source];
+      res = await download(url, before.hasList ? before.meta.etags[url] : null);
     } catch (err) {
       // Only an unreachable host moves on to the next copy.
-      errors.push(`${i}:${err?.message || 'error'}`);
+      errors.push(`${source}:${err?.message || 'error'}`);
       continue;
     }
-    meta.lastSuccessAt = now;
-    meta.failures = 0;
-    meta.lastError = null;
+    const result = await inTurn(() => install(res, source, now));
     await chrome.alarms.clear(ALARM_RETRY);
-
-    if (res.notModified) return finish(meta, current, { status: 'unchanged', source: i });
-    if (res.invalid) {
-      // A bad download is never replaced by another copy: keep the current list.
-      meta.lastError = `rejected:${res.invalid}`;
-      return finish(meta, current, { status: 'rejected', error: res.invalid, source: i });
-    }
-    const parsed = parseList(res.text, { ...LIMITS, titlePrefix: LIST_INFO.titlePrefix, now });
-    if (!parsed.ok) {
-      meta.lastError = `rejected:${parsed.error}`;
-      return finish(meta, current, { status: 'rejected', error: parsed.error, source: i });
-    }
-    const decision = decideUpdate(parsed, current, meta.pendingBig, now, LIMITS);
-    meta.pendingBig = decision.pendingBig;
-    if (decision.action === 'hold') return finish(meta, current, { status: 'held', source: i });
-    if (decision.action === 'same') {
-      if (res.etag) meta.etags[url] = res.etag;
-      return finish(meta, current, { status: 'unchanged', source: i });
-    }
-
-    const list = { version: parsed.version, modified: parsed.modified, fetchedAt: now, source: i, domains: parsed.domains };
-    const exceptions = await state.getExceptions();
-    await applyRules(list.domains, Object.keys(exceptions), meta.token);
-    await state.setList(list);
-    listedCache = null;
-    meta.etags = res.etag ? { [url]: res.etag } : {};
-    meta.lastChangeAt = now;
-    const result = { status: 'updated', source: i, version: list.version, count: list.domains.length };
-    await finish(meta, { ...list, count: list.domains.length }, result);
-    if (!current) await sweepTabs(); // first list: check tabs that opened before it
+    if (result.status === 'updated') await sweepTabs(); // sites listed while they were open
     return result;
   }
+  return inTurn(async () => {
+    const meta = await state.getMeta();
+    meta.failures += 1;
+    meta.lastError = 'unreachable';
+    return finish(meta, await state.getList(), { status: 'failed', errors });
+  });
+}
 
-  meta.failures += 1;
-  meta.lastError = 'unreachable';
+async function planRetry(failures) {
   const delays = TIMING.retryMinutes;
-  await chrome.alarms.create(ALARM_RETRY, { delayInMinutes: delays[Math.min(meta.failures, delays.length) - 1] });
-  return finish(meta, current, { status: 'failed', errors });
+  await chrome.alarms.create(ALARM_RETRY, { delayInMinutes: delays[Math.min(failures, delays.length - 1)] });
+}
+
+/** Checks an answer from a list host and, if it's a good new list, puts it to use. */
+async function install(res, source, now) {
+  const url = LIST_SOURCES[source];
+  const [current, meta] = await Promise.all([state.getList(), state.getMeta()]);
+  meta.lastSuccessAt = now;
+  meta.failures = 0;
+  meta.lastError = null;
+
+  // A bad download is never replaced by another copy: keep the current list.
+  const parsed = res.text === undefined ? null : parseList(res.text, { ...LIMITS, titlePrefix: LIST_INFO.titlePrefix, now });
+  const error = res.invalid || (parsed && !parsed.ok && parsed.error);
+  if (error) {
+    meta.lastError = `rejected:${error}`;
+    return finish(meta, current, { status: 'rejected', error, source });
+  }
+  const decision = parsed && decideUpdate(parsed, current, meta.pendingBig, now, LIMITS);
+  if (decision) meta.pendingBig = decision.pendingBig;
+  if (decision?.action === 'hold') return finish(meta, current, { status: 'held', source });
+  if (!decision || decision.action === 'same') {
+    if (res.etag) meta.etags[url] = res.etag;
+    await rebuildRules(); // in case Chrome lost them
+    return finish(meta, current, { status: 'unchanged', source });
+  }
+
+  const list = { version: parsed.version, modified: parsed.modified, fetchedAt: now, source, domains: parsed.domains };
+  await applyRules(list.domains, Object.keys(await state.getExceptions()), meta.token);
+  await state.setList(list);
+  listedCache = null;
+  meta.etags = res.etag ? { [url]: res.etag } : {};
+  meta.lastChangeAt = now;
+  const count = list.domains.length;
+  return finish(meta, { ...list, count }, { status: 'updated', source, version: list.version, count });
 }
 
 async function finish(meta, list, result) {
@@ -251,10 +294,8 @@ async function applyRules(domains, exceptions, token) {
 }
 
 async function rebuildRules() {
-  const [list, exceptions, meta] = await Promise.all([state.getList(), state.getExceptions(), state.getMeta()]);
-  if (!meta.token) return;
-  const listed = list ? list.domains.filter((d) => isValidDomain(d) && !isNeverFlag(d)) : [];
-  await applyRules(listed, Object.keys(exceptions), meta.token);
+  const [domains, exceptions, meta] = await Promise.all([listedDomains(), state.getExceptions(), state.getMeta()]);
+  await applyRules(domains, Object.keys(exceptions), meta.token);
 }
 
 /** Sends open tabs that show a listed site to the warning page. */
@@ -281,7 +322,7 @@ async function sweepTabs() {
 }
 
 // ---- sites the user chose to continue on ----------------------------------
-async function setException(entry, on) {
+const setException = (entry, on) => inTurn(async () => {
   const exceptions = await state.getExceptions();
   if (on) exceptions[entry] = { addedAt: Date.now() };
   else delete exceptions[entry];
@@ -292,7 +333,7 @@ async function setException(entry, on) {
     addRules: buildRules({ domains: [], exceptions: domains, blockedPageUrl: '', token: '' }),
   });
   await syncReminders(domains);
-}
+});
 
 async function syncReminders(domains) {
   if (!domains) domains = Object.keys(await state.getExceptions());
@@ -373,7 +414,7 @@ async function checkPage(features, sender) {
   }
   if (!result.amber) return;
   await session.setCaution(shop.domain, { signs: result.signs, at: Date.now(), incognito: sender.tab.incognito, quiet: false });
-  await syncCautions();
+  await inTurn(syncCautions);
   await showCaution(tabId);
 }
 
@@ -399,7 +440,7 @@ async function lookUpAge(domain, incognito) {
 async function onWindowClosed() {
   const windows = await chrome.windows.getAll();
   if (windows.some((w) => w.incognito)) return;
-  if (await session.forgetIncognito()) await syncCautions();
+  if (await session.forgetIncognito()) await inTurn(syncCautions);
 }
 
 const text = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
@@ -629,16 +670,20 @@ const HANDLERS = {
   async 'settings:trust'(msg) {
     const cautions = await session.getCautions();
     if (!Object.hasOwn(cautions, msg.domain)) return { ok: false };
-    await state.setTrusted({ ...(await state.getTrusted()), [msg.domain]: { addedAt: Date.now() } });
-    await session.removeCaution(msg.domain);
-    await syncCautions();
+    await inTurn(async () => {
+      await state.setTrusted({ ...(await state.getTrusted()), [msg.domain]: { addedAt: Date.now() } });
+      await session.removeCaution(msg.domain);
+      await syncCautions();
+    });
     return { ok: true };
   },
 
   async 'settings:untrust'(msg) {
-    const trusted = await state.getTrusted();
-    delete trusted[msg.domain];
-    await state.setTrusted(trusted);
+    await inTurn(async () => {
+      const trusted = await state.getTrusted();
+      delete trusted[msg.domain];
+      await state.setTrusted(trusted);
+    });
     return { ok: true };
   },
 
@@ -662,3 +707,5 @@ const HANDLERS = {
     return { ok: true };
   },
 };
+
+run(start()); // last, when everything above is in place
