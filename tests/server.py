@@ -37,6 +37,7 @@ class ListHost:
         self.etag = None
         self.status = 200
         self.gate = None  # threading.Event: hold the reply until set
+        self.send_half_first = False  # hold it halfway through the file instead of before it
 
 
 class Servers:
@@ -85,11 +86,11 @@ class Servers:
                 else:
                     self._site(host, path)
 
-            def _send(self, status, body, ctype='text/html; charset=utf-8', headers=()):
+            def _send(self, status, body, ctype='text/html; charset=utf-8', headers=(), cache='no-store'):
                 self.send_response(status)
                 self.send_header('Content-Type', ctype)
                 self.send_header('Content-Length', str(len(body)))
-                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Cache-Control', cache)
                 for k, v in headers:
                     self.send_header(k, v)
                 self.end_headers()
@@ -99,6 +100,16 @@ class Servers:
                 state = servers.lists.get(host)
                 if state is None or state.body is None:
                     return self._send(404, b'not found', 'text/plain')
+                if state.gate is not None and state.send_half_first:
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/plain; charset=utf-8')
+                    self.send_header('Content-Length', str(len(state.body)))
+                    self.end_headers()
+                    half = len(state.body) // 2
+                    self.wfile.write(state.body[:half])
+                    self.wfile.flush()
+                    state.gate.wait(30)
+                    return self.wfile.write(state.body[half:])
                 if state.gate is not None:
                     state.gate.wait(30)
                 if state.status != 200:
@@ -116,6 +127,9 @@ class Servers:
                 domain = path.rsplit('/', 1)[-1]
                 if domain not in dates:
                     return self._send(404, b'{}', 'application/rdap+json')
+                if isinstance(dates[domain], tuple):  # (status, body, headers): a broken or hostile answer
+                    status, body, headers = dates[domain]
+                    return self._send(status, body, 'application/rdap+json', [('Access-Control-Allow-Origin', '*')] + headers)
                 body = json.dumps({'objectClassName': 'domain', 'ldhName': domain.upper(),
                                    'events': [{'eventAction': 'registration', 'eventDate': dates[domain]}]})
                 # Real registries allow requests from any page.
@@ -138,7 +152,8 @@ class Servers:
                 headers = []
                 if path.startswith('/strict'):
                     headers.append(('Content-Security-Policy', "default-src 'none'; style-src 'none'; script-src 'none'"))
-                self._send(200, body, TYPES.get(os.path.splitext(full)[1], 'application/octet-stream'), headers)
+                self._send(200, body, TYPES.get(os.path.splitext(full)[1], 'application/octet-stream'), headers,
+                           cache='no-cache')  # like most sites, so Chrome may keep a page in memory for the Back button
 
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(cert, key)

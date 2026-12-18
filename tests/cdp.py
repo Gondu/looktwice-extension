@@ -121,6 +121,18 @@ class Browser:
                 print('cdp handler error:', exc)
 
     def send(self, method, params=None, session=None, timeout=30):
+        slot = self.post(method, params, session)
+        if not slot[0].wait(timeout):
+            raise CDPError('timed out: ' + method)
+        msg = slot[1]
+        if msg is None:
+            raise CDPError('browser closed during ' + method)
+        if 'error' in msg:
+            raise CDPError('%s: %s' % (method, msg['error'].get('message')))
+        return msg.get('result', {})
+
+    def post(self, method, params=None, session=None):
+        """Sends a command without waiting for the answer: a paused target doesn't always give one."""
         if self.closed:
             raise CDPError('browser closed')
         with self._lock:
@@ -135,14 +147,7 @@ class Browser:
             while data:
                 n = os.write(self._w, data)
                 data = data[n:]
-        if not slot[0].wait(timeout):
-            raise CDPError('timed out: ' + method)
-        msg = slot[1]
-        if msg is None:
-            raise CDPError('browser closed during ' + method)
-        if 'error' in msg:
-            raise CDPError('%s: %s' % (method, msg['error'].get('message')))
-        return msg.get('result', {})
+        return slot
 
     # ---- events ----------------------------------------------------------
     def on(self, method, fn):

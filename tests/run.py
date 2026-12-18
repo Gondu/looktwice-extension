@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import static_checks  # noqa: E402
 
-SUITES = [['e2e.py'], ['e2e_amber.py', 'show'], ['e2e_amber.py', 'attack']]
+SUITES = [['e2e.py'], ['e2e_amber.py', 'show'], ['e2e_amber.py', 'attack'], ['e2e_amber.py', 'overlay'],
+          ['e2e_reliability.py', 'restart'], ['e2e_reliability.py', 'faults'], ['e2e_reliability.py', 'stall']]
 
 
 def run_static():
