@@ -4,7 +4,7 @@
     "description": "Extension name"
   },
   "extDescription": {
-    "message": "Warns you before you pay a fake online shop. Checks sites on your device and never sends the sites you visit anywhere.",
+    "message": "Warns you before you pay a fake online shop. Checks sites on your device and never shares them on its own.",
     "description": "Store description"
   },
   "blockedTabTitle": {
@@ -223,7 +223,7 @@
     "message": "Privacy"
   },
   "privacyText": {
-    "message": "LookTwice checks sites on your device. Once a day it downloads the same public list everyone gets; like any download, the list's host sees your IP address. It never sends the sites you visit anywhere."
+    "message": "LookTwice checks sites on your device. Once a day it downloads the same public list everyone gets; like any download, the list's host sees your IP address. It shares a site's address only when you click “Check domain age” or one of the links to check a site yourself."
   },
   "privacyLink": {
     "message": "Privacy policy"
@@ -254,5 +254,211 @@
   },
   "noticeProject": {
     "message": "Project page"
+  },
+  "cautionLabel": {
+    "message": "Caution"
+  },
+  "cautionTitle": {
+    "message": "This may be a fake shop"
+  },
+  "cautionHide": {
+    "message": "Hide this caution on this page"
+  },
+  "cautionLeadBrand": {
+    "message": "It uses the name $BRAND$, but the official site is $SITE$.",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "cautionLeadGeneral": {
+    "message": "It shows several signs that fake shops have in common."
+  },
+  "cautionStop": {
+    "message": "Know this shop? You can stop these warnings in LookTwice’s settings."
+  },
+  "cautionHidden": {
+    "message": "$HOST$ kept hiding this warning, so LookTwice is showing it here.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "cautionReturn": {
+    "message": "Go back to the site"
+  },
+  "reminderCaution": {
+    "message": "Caution: this may be a fake shop."
+  },
+  "signBrandAddress": {
+    "message": "The web address uses the name $BRAND$, but the official site is $SITE$.",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "signLookalike": {
+    "message": "The web address is almost the same as $SITE$, the official site of $BRAND$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "brand": {
+        "content": "$2"
+      }
+    }
+  },
+  "signClaimsBrand": {
+    "message": "The page calls itself $BRAND$, but the official site is $SITE$.",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      }
+    }
+  },
+  "signCheapEnding": {
+    "message": "The web address ends in $ENDING$, which scam shops often use.",
+    "placeholders": {
+      "ending": {
+        "content": "$1"
+      }
+    }
+  },
+  "signRiskyPayment": {
+    "message": "It only seems to accept payments that are hard to get back, like crypto or wire transfer."
+  },
+  "signDeepDiscounts": {
+    "message": "$COUNT$ products are marked down by 60% or more.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "signClosingSale": {
+    "message": "It says the store is closing or everything must go."
+  },
+  "signMissing": {
+    "message": "This page shows no $DETAILS$.",
+    "placeholders": {
+      "details": {
+        "content": "$1"
+      }
+    }
+  },
+  "signWebmail": {
+    "message": "Its contact email is a free account, not the shop’s own."
+  },
+  "signDeadSocial": {
+    "message": "Its social media links don’t lead anywhere."
+  },
+  "signNewAddress": {
+    "message": "The web address was registered only recently."
+  },
+  "detailPhone": {
+    "message": "phone number"
+  },
+  "detailStreet": {
+    "message": "street address"
+  },
+  "detailCompany": {
+    "message": "company name"
+  },
+  "checkAge": {
+    "message": "Check domain age"
+  },
+  "checkAgeNote": {
+    "message": "Asks the registry that manages this web address."
+  },
+  "ageResult": {
+    "message": "Registered $DATE$ ($AGO$).",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      },
+      "ago": {
+        "content": "$2"
+      }
+    }
+  },
+  "ageUnknown": {
+    "message": "The registry gave no date for this web address."
+  },
+  "popupTrusted": {
+    "message": "Warnings are off for this site"
+  },
+  "popupTrustedDetail": {
+    "message": "You stopped caution warnings here. You can turn them on again in settings."
+  },
+  "cautionsHeading": {
+    "message": "Shops with a caution"
+  },
+  "cautionsText": {
+    "message": "Kept only until you close Chrome."
+  },
+  "cautionsAdded": {
+    "message": "Flagged $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "stopWarnings": {
+    "message": "Stop warnings"
+  },
+  "stopWarningsLabel": {
+    "message": "Stop caution warnings for $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "trustedHeading": {
+    "message": "Shops you trust"
+  },
+  "trustedAdded": {
+    "message": "Added $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "warnAgain": {
+    "message": "Warn again"
+  },
+  "warnAgainLabel": {
+    "message": "Show caution warnings for $DOMAIN$ again",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "testHeading": {
+    "message": "Test"
+  },
+  "testText": {
+    "message": "See the red warning on a made-up address. No real site is involved."
+  },
+  "testButton": {
+    "message": "Show a test warning"
+  },
+  "testNote": {
+    "message": "This is a test. LookTwice is working, and there is no real site behind this address."
   }
 }

@@ -42,3 +42,26 @@ test('messages: only exact shapes from the right sender pass', () => {
   eq(checkMessage('leave', 'content'), null);
   eq(checkMessage(null, 'content'), null);
 });
+
+test('messages: page summaries must have exactly the expected shape', () => {
+  const features = { payment: false, cut: false, claims: ['Shop'], discounts: 3, deep: 1, closing: false, risky: false, safe: false, deadSocial: 0, phone: true, street: true, company: true, webmail: false };
+  const send = (changes, from = 'content') => checkMessage({ type: 'page:features', features: { ...features, ...changes } }, from);
+  ok(send({}));
+  eq(send({}, 'popup'), null, 'wrong sender');
+  eq(send({ deep: 1.5 }), null);
+  eq(send({ deep: -1 }), null);
+  eq(send({ phone: 'yes' }), null);
+  eq(send({ claims: Array(11).fill('x') }), null, 'too many names');
+  eq(send({ claims: ['x'.repeat(101)] }), null, 'name too long');
+  eq(send({ url: 'http://a.example/' }), null, 'extra key');
+  eq(checkMessage({ type: 'page:features', features: null }, 'content'), null);
+});
+
+test('messages: warnings can only be turned off from the settings page', () => {
+  ok(checkMessage({ type: 'settings:trust', domain: 'a.example' }, 'options'));
+  for (const from of ['content', 'caution', 'popup', 'blocked', 'notice']) eq(checkMessage({ type: 'settings:trust', domain: 'a.example' }, from), null, from);
+  eq(checkMessage({ type: 'caution:return' }, 'content'), null);
+  eq(checkMessage({ type: 'popup:age', tabId: 1 }, 'content'), null);
+  eq(senderKind({ id: ID, url: `${ORIGIN}/pages/caution.html`, tab, frameId: 0 }, ID, ORIGIN), 'caution');
+  eq(senderKind({ id: ID, url: `${ORIGIN}/pages/caution.html`, tab, frameId: 2 }, ID, ORIGIN), null);
+});

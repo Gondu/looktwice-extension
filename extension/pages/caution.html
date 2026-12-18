@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-title-key="cautionTitle">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LookTwice</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="blocked.css">
+<script type="module" src="caution.js"></script>
+</head>
+<body class="amber">
+<main id="main" hidden>
+  <img class="shield" src="../icons/shield-amber.svg" alt="" width="48" height="48">
+  <p class="label" data-i18n="cautionLabel"></p>
+  <h1 data-i18n="cautionTitle"></h1>
+  <p class="lead" id="lead"></p>
+  <p class="lead" id="hidden-note"></p>
+
+  <div class="actions">
+    <button class="primary" id="leave" data-i18n="leave"></button>
+    <button class="quiet" id="return" data-i18n="cautionReturn"></button>
+  </div>
+
+  <details>
+    <summary data-i18n="whySummary"></summary>
+    <div class="why">
+      <ul class="signs" id="signs"></ul>
+      <p class="check-intro" data-i18n="checkIntro"></p>
+      <ul class="checks" id="checks"></ul>
+      <p class="muted small" data-i18n="shareNote"></p>
+    </div>
+  </details>
+</main>
+</body>
+</html>
