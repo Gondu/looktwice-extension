@@ -125,7 +125,7 @@
     const names = all('meta[property="og:site_name"], meta[name="application-name"]', 3).map((el) => attr(el, 'content'));
     const title = (all('head > title', 1).map(textOf)[0] || '').slice(0, 300);
     const parts = title.split(/\s+[|–—·:-]\s+|\s*\|\s*/);
-    names.push(parts[0], parts[parts.length - 1]);
+    names.push(parts[0], parts[parts.length - 1], title);
     for (const el of all('header img[alt], a[href="/"] img[alt], img[class*="logo" i][alt]', 3)) names.push(attr(el, 'alt').slice(0, 300).replace(/\blogo\b/i, ''));
     const holder = HOLDER.exec(text);
     if (holder) names.push(holder[1].replace(/\ball rights.*/i, '').replace(COMPANY, ''));
@@ -207,16 +207,23 @@
   if (document.prerendering === true) addEventListener('prerenderingchange', ready, { once: true, capture: true });
   else ready();
 
-  // Sites that change pages without reloading. Limited, so a page can't keep it busy.
+  // Sites that change pages without reloading. A page can't keep it busy: after
+  // 20 quick checks there is one every 10 seconds, until the page calms down.
+  const SLOW = 10000;
   let timer = 0;
   let left = 20;
+  let counted = performance.now();
   self.navigation?.addEventListener('currententrychange', () => {
-    if (timer || left <= 0) return;
-    left--;
+    if (timer) return;
+    const now = performance.now();
+    left = Math.min(20, left + (now - counted) / SLOW);
+    counted = now;
+    const wait = left >= 1 ? 1000 : SLOW;
+    left = Math.max(0, left - 1);
     timer = setTimeout(() => {
       timer = 0;
       whenIdle(check);
-    }, 1000);
+    }, wait);
   });
 
   // Only LookTwice can send this: the user asked for the domain's age.

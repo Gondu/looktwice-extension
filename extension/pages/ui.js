@@ -1,9 +1,9 @@
 // Small helpers shared by LookTwice's pages. Text is only ever set with
 // textContent: nothing from a web page, a URL or the list is parsed as HTML.
 
-export function t(key, ...subs) {
-  return chrome.i18n.getMessage(key, subs.map(String)) || key;
-}
+import { text as t } from '../lib/text.js';
+
+export { t };
 
 /** Fills every element with data-i18n="key" with that message as text. */
 export function localize(root = document) {

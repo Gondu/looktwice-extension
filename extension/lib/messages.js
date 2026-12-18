@@ -46,6 +46,7 @@ const SCHEMAS = {
   'caution:info': [['content', 'caution'], {}],
   'caution:age': [['content'], {}],
   'caution:tampered': [['content'], {}],
+  'caution:seen': [['content'], {}],
   'caution:return': [['caution'], {}],
   'reminder:status': [['content'], {}],
   'incognito:page': [['content'], {}],

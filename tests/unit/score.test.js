@@ -53,6 +53,16 @@ test('score: an address alone never causes a caution', () => {
   }
 });
 
+test('score: an address with a brand\'s name needs only a mention of the brand, among any other words', () => {
+  const host = 'francescasglobalstore.com';
+  for (const name of ["francesca's\u00ae Official Site", "Francesca\u2019s Boutique", "Women's Dresses & Tops - Francesca's", 'Welcome to FRANCESCAS']) {
+    const r = score(host, { claims: [name] });
+    eq([ids(r), r.amber], [['brandAddress', 'claimsBrand'], true], name);
+  }
+  for (const name of ['Francescasville Crafts', 'Home', "Anna's Boutique"]) eq(score(host, { claims: [name] }).amber, false, name);
+  eq(ids(score('some-boutique.com', { claims: ["Francesca's Official Site"] })), [], 'a mention alone, on an address of its own');
+});
+
 test('score: brand names inside other words do not count', () => {
   for (const host of ['singapore.com', 'coachella-tickets.com', 'toyotaofboston.com', 'normal-shop.test']) eq(ids(score(host)), [], host);
 });

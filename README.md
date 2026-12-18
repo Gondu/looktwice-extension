@@ -155,8 +155,8 @@ The amber check looks at shops and payment pages. It doesn't check fake login
 pages, such as a copy of your bank's. Chrome's own Safe Browsing is there for
 those, so keep it on.
 
-The first page shows the full caution, later pages a small reminder, and a
-checkout page the full caution again. If a page hides the caution, LookTwice
+The full caution shows until you've had two seconds to see it. After that, the
+shop's other pages show a small reminder, and a checkout page the full caution again. If a page hides the caution, LookTwice
 shows it as a full page instead. If you know the shop, open LookTwice's settings
 and click **Stop warnings**.
 
@@ -168,6 +168,10 @@ measured numbers, bad ones included, are in
 **No known problems found** (in the popup): the site isn't on the list. That
 alone doesn't prove a shop is honest. New fake shops appear every day and
 often live only a few days, so they may not be listed yet.
+
+**Look twice at this address** (in the popup): the site isn't on the list and got
+no caution, but its address uses a brand's name or imitates it. Click **Check
+domain age**: an address registered days ago is another warning sign.
 
 ## Privacy
 

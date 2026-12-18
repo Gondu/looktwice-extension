@@ -119,6 +119,12 @@
   "popupClear": {
     "message": "No known problems found"
   },
+  "popupNamed": {
+    "message": "Look twice at this address"
+  },
+  "popupNamedDetail": {
+    "message": "This site isn't on LookTwice's scam list. If its address was registered only recently, that's another warning sign."
+  },
   "popupClearDetail": {
     "message": "This site isn't on LookTwice's scam list. That alone doesn't prove it's honest."
   },

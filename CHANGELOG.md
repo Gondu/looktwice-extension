@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.0.1 (December 2026)
+
+A second review of the whole project, after the first real use. Every fix has a
+test that failed before it.
+
+- **A copied shop is noticed more often.** If the web address borrows a brand's
+  name, the page now only has to mention that brand, in any wording. Before, a
+  title such as "Brand® Official Site" or "Brand's Boutique" went unnoticed. No
+  site from the 1.0.0 false-alarm measurement gets a new caution.
+- **A shop can't use up the full caution by moving you to another page at once.**
+  It now counts as seen only after two seconds, or when you close it.
+- The popup no longer says "No known problems found" about an address that borrows
+  a brand's name. It says which brand, and that a recent registration is another
+  warning sign.
+- The reminder "this site is on a scam list" stops when the list drops the site.
+- On shops that change pages without reloading, checks stopped for good after 20
+  pages. Now they only slow down for a while.
+- Chrome no longer shows a "Warnings" button for LookTwice, or an "Errors" button
+  after a shop's tab is closed quickly. Both were harmless.
+- **Warnings can't lose their words.** After LookTwice is switched off and on, Chrome
+  sometimes has no texts for it, and the red page and the popup then showed internal
+  names such as "blockedHeading". LookTwice now carries a copy of its texts.
+- A rejected download restarts the 48-hour wait for a big list change.
+- The test that looks for visited sites on the disk could miss one, because Chrome
+  compresses its files. It no longer can, and it still finds none.
+
 ## 1.0.0 (milestone 5, December 2026)
 
 Every rule checked one by one, with the proof in [docs/EVIDENCE.md](docs/EVIDENCE.md).
