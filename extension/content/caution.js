@@ -32,6 +32,7 @@
   let card = null;
   let visible = false;
   let opening = false;
+  let shown = 0; // how often it was found usable; enough times counts as seen
 
   // ---- watching for a page that hides or covers the caution ------------------
   const TICK = 400;
@@ -69,6 +70,7 @@
       if (!gone && usable()) {
         hidden = Math.max(0, hidden - 0.5);
         if (++calm >= 25) strikes = 0; // 10 quiet seconds
+        if (++shown === 5) send('caution:seen'); // 2 seconds
         return;
       }
       calm = 0;
@@ -127,7 +129,9 @@
       actions: {
         leave: lt.leave,
         close: () => {
-          if (visible) close();
+          if (!visible) return;
+          send('caution:seen');
+          close();
         },
         age: async () => {
           if (!visible) return;

@@ -3,10 +3,13 @@ text keys, sizes and secrets. Standard library only.
 
 Each check returns a list of problems; an empty list means it passed.
 """
+import base64
 import gzip
+import hashlib
 import json
 import os
 import re
+import sys
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -123,8 +126,9 @@ def check_manifest():
         problems.append('incognito must be "split": otherwise the warning page cannot open in Incognito')
     if 'optional_permissions' in m or 'optional_host_permissions' in m:
         problems.append('optional permissions are not expected')
-    if m.get('externally_connectable') != {'ids': [], 'matches': []}:
-        problems.append('externally_connectable must block every web page and extension')
+    own_id = ''.join(chr(97 + int(c, 16)) for c in hashlib.sha256(base64.b64decode(m['key'])).hexdigest()[:32])
+    if m.get('externally_connectable') != {'ids': [own_id]}:  # empty lists would do the same, but Chrome warns about them
+        problems.append("externally_connectable must name only LookTwice's own ID, so no web page or other extension can connect")
     if m.get('content_scripts') != [{'matches': EXPECTED_HOSTS, 'js': ['content/check.js'], 'run_at': 'document_start', 'all_frames': False}]:
         problems.append('only content/check.js may run on every site, in the top frame')
     war = m.get('web_accessible_resources')
@@ -235,6 +239,12 @@ def message_keys():
     return set(json.loads(read(os.path.join(EXT, '_locales', 'en', 'messages.json'))))
 
 
+def check_text_copy():
+    sys.path.insert(0, os.path.join(REPO, 'tools'))
+    import make_texts
+    return [] if read(make_texts.TARGET) == make_texts.build() else ['extension/data/texts.js is out of date: run python3 tools/make_texts.py']
+
+
 def check_text_keys():
     keys = message_keys()
     used = set()
@@ -311,6 +321,7 @@ CHECKS = [
     ('code: no unsafe patterns or unexpected addresses', check_code_rules),
     ('files: no links, keys or unexpected files', check_files),
     ('text: every text key exists and is used', check_text_keys),
+    ('text: the backup copy has the same texts', check_text_copy),
     ('wording: never "safe", and amber never says "scam"', check_wording),
     ('evidence: every test that docs/EVIDENCE.md names exists', check_evidence),
     ('size: injected code and extension size', check_sizes),

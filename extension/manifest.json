@@ -3,7 +3,7 @@
   "name": "__MSG_extName__",
   "short_name": "LookTwice",
   "description": "__MSG_extDescription__",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "default_locale": "en",
   "minimum_chrome_version": "130",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0k3ZwZJu56qatIc+wPy6DGOsAD9DsqxLwRe7eVU9nUx8hVVu4UFUlrmKQovdk+/S8mFmeOLkyn/6TyplSek2gYUA+U1dC/UNXF1UYuZD30HDybPSTN+8mwXgUcowk+zhuvE0ktrWwdrjC6uFfmE6tEZ/4UTEI6B/rV3FkAXRTAuyckhYk65yk63bGV/8q6SbYXt7o1yS8qYhNkdMdHwdAsirN0dQNTNvKys+QE+h9r+MWQSTH6Fj15ocmJB/oPfvd8T8y5AAP4nYu/8eHPi9GfSCnOE2D3yORyu2j234KcoBW+YQy7iBwBbmAM526xlYjkNZxYWqm/4TbTARWoFKSwIDAQAB",
@@ -64,8 +64,9 @@
     }
   ],
   "externally_connectable": {
-    "ids": [],
-    "matches": []
+    "ids": [
+      "afpenomnkglpemhdnbikjnklpeolcekl"
+    ]
   },
   "incognito": "split",
   "content_security_policy": {

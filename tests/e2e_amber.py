@@ -104,6 +104,7 @@ def main(part):
                 tab.goto('http://%s/' % SHOP)
                 wait_until(lambda: has_caution(tab), what='caution')
                 ms = round((time.time() - start) * 1000)
+                wait_until(lambda: r.sw("chrome.storage.session.get('cautions')")['cautions'][SHOP].get('seen'), what='long enough to read')
                 texts = tab.texts()
                 assert "It uses the name Francesca's, but the official site is francescas.com." in texts, texts
                 badge = r.sw("chrome.tabs.query({url: '*://%s/*'}).then(([t]) => chrome.action.getBadgeText({tabId: t.id}))" % SHOP)
@@ -121,6 +122,31 @@ def main(part):
                 return {'signs': signs}
             r.check('amber: francescasonlinesale.com itself gets the caution when no list knows it', the_original)
 
+            def careful_copy():
+                p = r.page('http://francescasglobalstore.com/careful')
+                wait_until(lambda: has_caution(p), what='caution')
+                signs = sign_lines(p)
+                p.close()
+                return {'signs': signs}
+            r.check('amber: a careful copy whose title has other words around the brand name', careful_copy)
+
+            def moves_on():
+                host, out = 'http://francescas-hop.com', []
+                p = r.page(host + '/')
+                wait_until(lambda: has_caution(p), what='caution')
+                p.goto(host + '/dresses')  # after a blink: nobody could read it
+                wait_until(lambda: has_caution(p), what='the full caution again')
+                out.append('full caution')
+                time.sleep(3.5)
+                p.goto(host + '/dresses')
+                wait_until(lambda: has_small_reminder(p), what='reminder')
+                time.sleep(1)
+                assert not has_caution(p), 'the full caution was already read'
+                out.append('reminder')
+                p.close()
+                return out
+            r.check('amber: a shop that moves you on at once cannot use up the full caution', moves_on)
+
             def odd_addresses():
                 urls = ['http://my_shop.francescas-odd1.com/', 'http://-shop-.francescas-odd2.com/',
                         'http://francescas-odd4.com/?ad=%s' % ('a' * 20000), 'http://francescas-odd5.com/#%s' % ('a' * 1000000)]
@@ -137,6 +163,7 @@ def main(part):
                     url = re.search(r'http://\S+', server.stdout.readline()).group()
                     p = r.page(url)
                     wait_until(lambda: has_caution(p), what='caution')
+                    time.sleep(3.5)  # time to read it
                     p.goto(url + 'dresses')
                     wait_until(lambda: has_small_reminder(p), what='reminder')
                     p.close()
@@ -250,6 +277,18 @@ def main(part):
                 return {'line': line, 'requests_before_click': 0, 'request': asked[0]['path']}
             r.check('domain age: the registry is asked only after a click, once, without cookies', age)
 
+            def closed_early():
+                r.developer_mode()
+                for i in range(24):
+                    p = r.page('http://francescas-early%d.com/' % i)
+                    time.sleep(0.01 * i)
+                    p.close()
+                time.sleep(1.5)
+                shown = r.chrome_complaints()
+                assert shown == [], shown
+                return {'tabs closed while being checked': 24, 'errors listed by Chrome': 0}
+            r.check('tidy: closing a shop early leaves no error on the extensions page', closed_early)
+
             # ---- popup, settings, test address ----------------------------------------------------
             def popup():
                 p = r.page(EXT + '/pages/popup.html')
@@ -257,8 +296,16 @@ def main(part):
                 flagged, clear = ask('http://%s/x' % SHOP), ask('http://marias-knits.test/')
                 assert flagged['state'] == 'caution' and flagged['lines'], flagged
                 assert clear['state'] == 'clear' and clear['canCheckAge'], clear
+                # No caution on this one, but its address does borrow a brand's name.
+                q = r.page('http://francescas-global-shop.com/unnamed')
+                assert quiet(q), 'an address alone gives no caution'
+                q.close()
+                named = ask('http://francescas-global-shop.com/unnamed')
+                assert named['state'] == 'named' and named['lines'] == ["The web address uses the name Francesca's, but the official site is francescas.com."], named
+                official = ask('http://francescas.com/')
+                assert official['state'] == 'clear', official
                 p.close()
-                return {'flagged': flagged['lines'], 'other': clear['state']}
+                return {'flagged': flagged['lines'], 'other': clear['state'], 'only the address': named['lines']}
             r.check('popup: shows the caution and its reasons', popup)
 
             opts = r.page(EXT + '/pages/options.html')
@@ -449,6 +496,31 @@ def main(part):
                 assert runs <= 6, runs
                 return {'page changes': 400, 'checks run': runs}
             r.check('flood: a page that changes its address all the time is not checked each time', flood)
+
+            def many_pages():
+                # A long visit to a shop that never reloads. The test speeds up LookTwice's clock.
+                p = r.page('http://article.test/')
+                time.sleep(1)
+                world = [e['params']['context']['id'] for e in b.events('Runtime.executionContextCreated')
+                         if e.get('sessionId') == p.session and e['params']['context'].get('name') == 'LookTwice'][-1]
+                inside = lambda js: p.send('Runtime.evaluate', {'contextId': world, 'returnByValue': True, 'awaitPromise': True, 'expression': js})['result'].get('value')
+                wait_until(lambda: inside("globalThis[Symbol.for('looktwice')].runs") >= 2, what='the first two checks')
+                inside('''(() => { const wait = setTimeout, clock = performance.now.bind(performance); self.skipped = 0; self.waits = [];
+                  setTimeout = (fn, ms) => { self.waits.push(ms); return wait(fn, 5); }; performance.now = () => clock() + self.skipped; })()''')
+                runs = []
+                for step in range(30):
+                    p.eval("history.pushState({}, '', '/item%d')" % step)
+                    time.sleep(0.06)
+                tired = inside('self.waits.slice(-1)[0]')
+                inside('self.skipped = 60000')  # a minute later, at the checkout
+                before = inside("globalThis[Symbol.for('looktwice')].runs")
+                p.eval("history.pushState({}, '', '/checkout')")
+                wait_until(lambda: inside("globalThis[Symbol.for('looktwice')].runs") > before, what='checked again')
+                after = inside('self.waits.slice(-1)[0]')
+                p.close()
+                assert tired >= 10000 and after <= 1000, (tired, after)
+                return {'wait after 30 quick pages (ms)': tired, 'wait a minute later (ms)': after}
+            r.check('flood: but a long visit without reloading is still checked, also at the checkout', many_pages)
 
         def privacy():
             external = sorted({u.split('?')[0] for u in r.extension_requests() if not u.startswith(EXT + '/')})

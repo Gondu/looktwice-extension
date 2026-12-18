@@ -119,6 +119,20 @@ function claimedTokens(claims, byToken) {
   return found;
 }
 
+/**
+ * Does the page name this brand among any other words ("Francesca's Official
+ * Site")? Too weak on its own, so it counts only once the address uses the name.
+ */
+function mentions(claims, { tokens, common }) {
+  return claims.some((claim) => {
+    const words = claim.replace(/['\u2019`\u00b4]/g, '').split(/[^\p{L}\p{N}\p{M}]+/u).map(fold).filter(Boolean);
+    return words.some((_, i) => [1, 2, 3, 4].some((n) => {
+      const name = words.slice(i, i + n).join('');
+      return tokens.includes(name) && !common.has(name);
+    }));
+  });
+}
+
 /** What the address alone says about a brand: one sign, or none. */
 export function addressSigns(host) {
   return scorePage(host, { claims: [], cut: true }).signs.filter(({ id }) => id === 'brandAddress' || id === 'lookalike');
@@ -166,7 +180,7 @@ export function scorePage(host, features, { registeredAt = 0, now = Date.now() }
     // site or a namesake, so there the claim alone says nothing.
     const namesake = claimed.has(fold(own)) && !CHEAP_TLDS.has(ending);
     // "My shop | Gumroad" at myshop.gumroad.com names its platform, not itself.
-    const claim = named && claims(named.row) ? named.row
+    const claim = named && (claims(named.row) || mentions(features.claims, named.row)) ? named.row
       : [...claimed].filter((token) => !isCommon(token, byToken)).map((token) => byToken.get(token)[0])
         .find((row) => !row.sites.includes(address.suffix));
     if (claim && !namesake) add('claimsBrand', about(claim));

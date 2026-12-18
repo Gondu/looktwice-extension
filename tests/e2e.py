@@ -152,6 +152,15 @@ class Run:
         finally:
             p.close()
 
+    def developer_mode(self):
+        """As on every computer with LookTwice. Chrome collects warnings and errors only then."""
+        self.extensions_page('chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: true}).then(() => 1)')
+
+    def chrome_complaints(self):
+        """The warnings and errors Chrome lists for LookTwice on chrome://extensions. Needs developer_mode() first."""
+        return self.extensions_page(
+            'chrome.developerPrivate.getExtensionInfo(%s).then(i => [...i.manifestErrors, ...i.runtimeErrors].map(e => e.message))' % json.dumps(EXT_ID))
+
     def restart(self, kill=False, extra_args=()):
         """Quits Chrome, or kills it like a crash or power cut would, and starts it with the same profile."""
         if kill:
@@ -588,6 +597,10 @@ def main():
                 assert r.storage()['list']['version'] == before, name
                 assert not r.servers.seen(host=LIST_HOSTS[1]), '%s: a rejected download must not fall back to a mirror' % name
                 out[name] = res['status']
+            assert r.storage()['meta']['pendingBig'], 'the last case waits for 48 hours'
+            r.set_list(0, b'broken')
+            assert r.check_now(opts)['status'] == 'rejected'
+            assert r.storage()['meta']['pendingBig'] is None, 'after a bad file the 48 hours start again'
             tab.goto('http://%s/' % SCAM)
             assert tab.url().startswith(BLOCKED), 'old list still blocks'
             return out
@@ -609,6 +622,28 @@ def main():
             meta = r.storage()['meta']
             return {'fallback_source': 'cdn.jsdelivr.net', 'all_down': res['status'], 'retry_in_minutes': round((retry['scheduledTime'] / 1000 - time.time()) / 60), 'failures': meta['failures']}
         r.check('reliability: an unreachable host falls back to the next copy; with all down, blocking still works and a retry is set', fallback_and_offline)
+
+        def delisted():
+            p = r.page('http://scam-b.test/')
+            wait_text(p, 'This site is on a scam list')
+            p.click('Continue anyway')
+            p.click('Open the site anyway')
+            wait_until(lambda: has_reminder(p), what='reminder')
+            rest = [d for d in LISTED if d != 'scam-b.test'] + ['scam-d.test']
+            r.all_lists(None)
+            r.set_list(0, make_list(time.time() + 120, FILLER + rest))
+            assert r.check_now(opts)['status'] == 'updated'
+            p.goto('http://scam-b.test/')
+            time.sleep(1)
+            assert not has_reminder(p), 'the list no longer names this site'
+            r.set_list(0, make_list(time.time() + 240, FILLER + rest + ['scam-b.test']))
+            assert r.check_now(opts)['status'] == 'updated'
+            p.goto('http://scam-b.test/')
+            wait_until(lambda: has_reminder(p), what='reminder after it is listed again')
+            opts.eval("chrome.runtime.sendMessage({type: 'settings:remove', domain: 'scam-b.test'})")
+            p.close()
+            return {'removed from the list': 'no reminder', 'listed again': 'reminder, choice kept'}
+        r.check('reminder: stops when the list drops a site, and returns if it is listed again', delisted)
 
         # ---- attacks -------------------------------------------------------------------------
         def page_cannot_open_extension_pages():
@@ -659,6 +694,30 @@ def main():
             return {'from settings page': res1, 'wrong token': res2['reason'], 'unlisted site': res3['reason'],
                     'javascript: url': res4['reason'], 'settings message from warning page': res5}
         r.check('attack: forged or misdirected messages change nothing', forged_messages)
+
+        def other_extension():
+            folder = os.path.join(r.tmp, 'other-extension')
+            os.mkdir(folder)
+            for name, body in [('manifest.json', json.dumps({'manifest_version': 3, 'name': 'Other', 'version': '1'})), ('page.html', '<!doctype html><title>Other</title>')]:
+                with open(os.path.join(folder, name), 'w') as f:
+                    f.write(body)
+            other = r.browser.send('Extensions.loadUnpacked', {'path': folder})['id']
+            p = r.page('chrome-extension://%s/page.html' % other)
+            # LookTwice listens here only for this test. Even so, nothing may arrive.
+            r.sw("void chrome.runtime.onMessageExternal.addListener((m, s, reply) => reply('got it'))")
+            send = "chrome.runtime.sendMessage(%s, {type: 'settings:get'}).then((x) => x ?? 'nothing', (e) => e.message)" % json.dumps(EXT_ID)
+            answer = p.eval(send)
+            p.close()
+            assert 'Receiving end does not exist' in answer, answer
+            return {'another extension': answer}
+        r.check('attack: another extension cannot send LookTwice a message', other_extension)
+
+        def no_complaints():
+            r.developer_mode()
+            shown = r.chrome_complaints()
+            assert not [x for x in shown if 'externally_connectable' in x or 'manifest' in x.lower()], shown
+            return {'warnings on the extensions page': 0}
+        r.check('tidy: Chrome lists no warning about LookTwice on the extensions page', no_complaints)
 
         def hostile_fragment():
             token = r.storage()['meta']['token']

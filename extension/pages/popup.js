@@ -3,6 +3,7 @@ import { t, localize, el, send, listStatusText } from './ui.js';
 // state -> [title, detail, color]
 const STATES = {
   clear: ['popupClear', 'popupClearDetail', ''],
+  named: ['popupNamed', 'popupNamedDetail', ''],
   trusted: ['popupTrusted', 'popupTrustedDetail', ''],
   caution: ['cautionTitle', '', 'amber'],
   listed: ['popupListed', 'popupListedDetail', 'red'],

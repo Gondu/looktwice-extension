@@ -23,6 +23,7 @@ import { checkLinks } from './lib/links.js';
 import { ageLookupUrl, registrationTime } from './lib/rdap.js';
 import * as state from './lib/state.js';
 import * as session from './lib/session.js';
+import { text } from './lib/text.js';
 
 // Incognito windows have a LookTwice worker of their own. It answers the pages
 // there and writes nothing to disk. The normal worker does everything else:
@@ -219,6 +220,7 @@ async function install(res, source, now) {
   const parsed = res.text === undefined ? null : parseList(res.text, { ...LIMITS, titlePrefix: LIST_INFO.titlePrefix, now });
   const error = res.invalid || (parsed && !parsed.ok && parsed.error);
   if (error) {
+    meta.pendingBig = null; // a big change must be seen for 48 hours without a break
     meta.lastError = `rejected:${error}`;
     return finish(meta, current, { status: 'rejected', error, source });
   }
@@ -435,7 +437,8 @@ async function showCaution(tabId) {
 /** Which reminder a page gets: 'continued', 'caution' or null. */
 async function reminderFor(sender) {
   const host = hostnameOf(sender.url);
-  if (host && await chosen(host, sender.tab.id)) return 'continued';
+  // The list may have dropped the site since the user chose to continue.
+  if (host && findListed(host, await getListed()) && await chosen(host, sender.tab.id)) return 'continued';
   return await cautionFor(sender.url) ? 'caution' : null;
 }
 
@@ -460,8 +463,9 @@ async function checkPage(features, sender) {
   const known = (await session.getCautions())[shop.domain];
   const result = scorePage(shop.host, features, { registeredAt: await session.getAge(shop.domain) });
   if (known) {
-    // Already flagged: the small reminder covers it, except where you'd pay.
-    if (features.payment) await showCaution(tabId);
+    // Already flagged: the small reminder covers it, except where you'd pay. A shop
+    // that moves you on at once can't use up the full caution: it has to be seen.
+    if (features.payment || !known.seen) await showCaution(tabId);
     return;
   }
   if (!result.amber) return;
@@ -488,8 +492,6 @@ async function lookUpAge(domain) {
     return 0; // offline, or the registry didn't answer
   }
 }
-
-const text = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
 
 // ---- notices -----------------------------------------------------------------
 function openNotice(reason) {
@@ -537,9 +539,11 @@ function onMessage(msg, sender, sendResponse) {
   const kind = senderKind(sender, chrome.runtime.id, EXT_ORIGIN);
   const clean = kind && checkMessage(msg, kind);
   if (!clean) return false; // ignored without a reply
-  HANDLERS[clean.type](clean, sender).then(sendResponse, (err) => {
-    console.error('LookTwice:', err);
+  HANDLERS[clean.type](clean, sender).then(sendResponse, async (err) => {
     sendResponse({ ok: false });
+    // The tab was closed or went to another page meanwhile: nothing is wrong.
+    const tab = sender.tab && await chrome.tabs.get(sender.tab.id).catch(() => null);
+    if (!sender.tab || (tab?.status === 'complete' && tab.url === sender.url)) console.error('LookTwice:', err);
   });
   return true;
 }
@@ -666,12 +670,19 @@ const HANDLERS = {
     return { ok: true };
   },
 
+  async 'caution:seen'(msg, sender) {
+    const caution = await cautionFor(sender.url);
+    if (!caution) return { ok: false };
+    await session.setCaution(caution.domain, { seen: true });
+    return { ok: true };
+  },
+
   async 'caution:return'(msg, sender) {
     // The user saw the full page and wants to go on: don't take over again.
     const url = await session.getHidden(sender.tab.id);
     const shop = url && shopOf(url);
     if (!shop) return { ok: false };
-    await session.setCaution(shop.domain, { quiet: true });
+    await session.setCaution(shop.domain, { quiet: true, seen: true });
     await session.removeHidden(sender.tab.id);
     await chrome.tabs.update(sender.tab.id, { url });
     return { ok: true };
@@ -695,7 +706,9 @@ const HANDLERS = {
         } else if (caution) {
           site = { state: 'caution', host, ...describeSigns(caution.signs, text) };
         } else {
-          site = { state: shop && Object.hasOwn(await trustedShops(), shop.domain) ? 'trusted' : 'clear', host };
+          const trusted = shop && Object.hasOwn(await trustedShops(), shop.domain);
+          const { lines } = describeSigns(addressSigns(host), text);
+          site = trusted ? { state: 'trusted', host } : lines.length ? { state: 'named', host, lines } : { state: 'clear', host };
         }
         const registeredAt = shop ? await session.getAge(shop.domain) : 0;
         site.age = registeredAt ? describeAge(registeredAt, text) : null;

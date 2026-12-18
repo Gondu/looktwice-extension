@@ -82,14 +82,14 @@ def restart_tests(r):
         p.click('Continue anyway')
         p.click('Open the site anyway')
         wait_until(lambda: has_reminder(p), what='reminder')
-        for host in ('francescas-trusted.com', 'francescas-flagged.com'):
+        for host in ('francescas-keepme.com', 'francescas-flagged.com'):
             p.goto('http://%s/' % host)
             wait_until(lambda: has_caution(p), what='caution')
         p.goto(EXT + '/pages/options.html')
-        p.click('Stop caution warnings for francescas-trusted.com')
-        wait_until(lambda: list(r.storage().get('trusted', {})) == ['francescas-trusted.com'], what='trusted')
+        p.click('Stop caution warnings for francescas-keepme.com')
+        wait_until(lambda: list(r.storage().get('trusted', {})) == ['francescas-keepme.com'], what='trusted')
         p.close()
-        return {'continued': 'scam-a.test', 'trusted': 'francescas-trusted.com', 'flagged': 'francescas-flagged.com'}
+        return {'continued': 'scam-a.test', 'trusted': 'francescas-keepme.com', 'flagged': 'francescas-flagged.com'}
     r.check('setup: one site continued, one shop trusted, one shop flagged', setup)
 
     def normal():
@@ -97,7 +97,7 @@ def restart_tests(r):
         assert r.blocked('http://%s/' % SCAM), 'the first page after a restart'
         p = r.page('http://scam-a.test/')
         wait_until(lambda: has_reminder(p), what='reminder on the continued site')
-        p.goto('http://francescas-trusted.com/')
+        p.goto('http://francescas-keepme.com/')
         assert quiet(p), 'a trusted shop stays quiet'
         p.goto('http://francescas-flagged.com/about')
         assert quiet(p, 2), 'flagged shops are forgotten when Chrome closes'
@@ -106,7 +106,10 @@ def restart_tests(r):
         p.close()
         folder = os.path.join(r.tmp, 'profile', 'Default', 'Local Extension Settings', EXT_ID)
         data = b''.join(open(os.path.join(folder, f), 'rb').read() for f in os.listdir(folder))
-        assert b'francescas-trusted' in data and b'francescas-flagged' not in data, 'flagged shops must never reach the disk'
+        # Chrome compresses these files, which can split a name where it repeats an earlier one.
+        # "keepme" and "flagged" appear nowhere else, so they stay whole.
+        assert b'keepme' in data, 'the test can read the files'
+        assert b'flagged' not in data, 'flagged shops must never reach the disk'
         return {'first page': 'blocked, no request sent', 'choices': 'kept', 'flagged shops': 'forgotten, not on disk', 'in sync': r.in_sync()}
     r.check('restart: protected from the first page, choices kept, flagged shops forgotten', normal)
 
@@ -337,6 +340,26 @@ def fault_tests(r):
         return {'opened while off': 'sent to the warning when LookTwice is switched on again'}
     r.check('off and on: sites opened while LookTwice was off are caught', off_and_on)
 
+    def no_texts():
+        # Chrome sometimes has no texts for LookTwice after it was switched off and on.
+        broken = "chrome.i18n.getMessage = () => ''"
+        r.sw(broken + '; 1')
+        p = r.page()
+        p.send('Page.addScriptToEvaluateOnNewDocument', {'source': 'if (location.protocol === "chrome-extension:") ' + broken})
+        out = {}
+        for name, url, want in [('red page', 'http://%s/' % SCAM, ['This site is on a scam list', 'LookTwice stopped %s before the page loaded.' % SCAM]),
+                                ('popup', EXT + '/pages/popup.html', ['Nothing to check here']),
+                                ('settings', EXT + '/pages/options.html', ['LookTwice settings']),
+                                ('caution', 'http://francescas-notext.com/', ['This may be a fake shop', "It uses the name Francesca's, but the official site is francescas.com."])]:
+            p.goto(url)
+            for text in want:
+                wait_text(p, text)
+            out[name] = want[-1]
+        p.close()
+        r.stop_worker()  # the next one is whole again
+        return out
+    r.check('texts: every warning keeps its words when Chrome has none to give', no_texts)
+
     def hostile_registry():
         answer = lambda d, **more: json.dumps({'ldhName': d, 'events': [{'eventAction': 'registration', 'eventDate': '2026-12-01T00:00:00Z'}], **more}).encode()
         bad = {'francescas-ra.com': (302, b'', [('Location', 'http://elsewhere.test/track')]),
@@ -361,7 +384,7 @@ def fault_tests(r):
 
 
 def incognito_tests(r):
-    shop = 'francescas-secret.com'
+    shop = 'francescas-zqxvjk.com'
     tabs = []
 
     def private_tab(url):
@@ -411,11 +434,11 @@ def incognito_tests(r):
         assert r.sw('chrome.declarativeNetRequest.getSessionRules()') == [], 'no permission left from the last Incognito session'
         p.goto('http://%s/about' % shop)
         wait_until(lambda: has_small_reminder(p), what='small reminder on a page without products')
-        p.goto('http://francescas-secret-remove.com/remove')
+        p.goto('http://francescas-zqxvjk-remove.com/remove')
         wait_until(lambda: p.url().startswith(CAUTION), timeout=15, what='full page')
         wait_text(p, 'This may be a fake shop')
         p.click('Go back to the site')
-        back = lambda: urlsplit(p.url()).hostname == 'francescas-secret-remove.com'
+        back = lambda: urlsplit(p.url()).hostname == 'francescas-zqxvjk-remove.com'
         wait_until(back, what='back on the site')
         time.sleep(4)
         assert back(), 'must not loop after the user chose to go back'
@@ -470,7 +493,7 @@ def incognito_tests(r):
             for name in names:
                 with open(os.path.join(folder, name), 'rb') as f:
                     data = f.read()
-                if b'francescas-secret' in data or 'francescas-secret'.encode('utf-16-le') in data:
+                if b'zqxvjk' in data or 'zqxvjk'.encode('utf-16-le') in data:
                     # Not LookTwice's: the normal window above opened the shop too.
                     found.append(os.path.relpath(os.path.join(folder, name), os.path.join(r.tmp, 'profile')))
         assert not [f for f in found if 'xtension' in f or EXT_ID in f], found

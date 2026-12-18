@@ -60,7 +60,7 @@ function update(change) {
   return job;
 }
 
-/** {domain: {signs, at, quiet}} */
+/** {domain: {signs, at, quiet, seen}}. seen: the full caution was up long enough to read, or closed. */
 export const getCautions = async () => (await read()).cautions;
 
 export const setCaution = (domain, info) => update(({ cautions }) => {
