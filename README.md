@@ -16,9 +16,10 @@ What you can count on:
 - **Free.** No account, no ads, no tracking, no paid services.
 - **No upkeep.** The list updates itself once a day while you browse.
 
-> Status: milestone 2 of 5. Both warnings work. Still to come: more attack and
-> restart tests (3), and a false-alarm test on more than 1,000 real sites (4).
-> Until then, expect the amber caution to be wrong now and then.
+> Status: milestone 3 of 5. Both warnings work, and keep working through
+> restarts, crashes and bad connections. Still to come: a false-alarm test on
+> more than 1,000 real sites (4). Until then, expect the amber caution to be
+> wrong now and then.
 
 | Red warning: on the scam list | Amber caution: looks fake |
 |---|---|
@@ -179,6 +180,8 @@ and Google Chrome. It runs:
 - **Unit tests:** run inside Chrome.
 - **End-to-end tests:** in a hidden Chrome with a throwaway profile. Every test
   site is a harmless local page, and the tests never visit a real website.
+- **Reliability tests:** Chrome is closed, restarted and killed, stored data is
+  damaged, list hosts hang, and LookTwice is updated and switched off and on.
 - **Speed:** page loads with and without LookTwice, on a computer slowed down
   four times.
 

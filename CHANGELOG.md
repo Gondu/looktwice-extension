@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.0 (milestone 3, unreleased)
+
+Reliability, and more attacks on the amber caution.
+
+Fixed, each with a test that failed before:
+
+- A list host that accepts the connection and then hangs no longer stops the
+  update. Chrome used to end LookTwice's worker before the next copy was
+  tried. Each host now gets 20 seconds, and the next try is planned before a
+  download starts.
+- Stored data that is lost or damaged is repaired at the next start, and the
+  list is downloaded again. Until then Chrome's rules keep blocking known
+  sites. Choices that were lost have to be made again.
+- A site that is added to the list while it's open in a tab is now stopped.
+- Scam sites opened while LookTwice was switched off are caught when it's
+  switched on again.
+- Choices made at the same moment no longer overwrite each other.
+- "Leave this site" still works in a caution that was open while LookTwice
+  was updated.
+- A page can no longer shrink the caution with page zoom, change its colors,
+  or make its buttons dead with a dialog, by switching off clicks or by
+  rewriting itself. In the worst cases the full-page caution takes over.
+- Text made to be slow to search can no longer freeze the page check.
+
+Tested without needing a change: closing, restarting and crashing Chrome (also
+in the middle of a download), restored tabs, Incognito, and broken or hostile
+answers from a domain registry.
+
+Permissions and privacy: unchanged.
+
 ## 0.2.0 (milestone 2, unreleased)
 
 The amber caution for shops that look fake but aren't on the scam list.

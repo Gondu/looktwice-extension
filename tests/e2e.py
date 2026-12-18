@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -75,7 +76,8 @@ class Run:
             where = [f for f in traceback.extract_tb(exc.__traceback__) if 'cdp.py' not in f.filename][-1]
             print('FAIL %s\n     %s\n     at line %d: %s' % (name, detail, where.lineno, where.line), flush=True)
 
-    def launch(self, profile='profile', extra_hosts=()):
+    def launch(self, profile='profile', extra_hosts=(), extra_args=(), watch_workers=True):
+        self.launch_options = {'profile': profile, 'extra_hosts': extra_hosts, 'watch_workers': watch_workers}
         rules = ['MAP %s 127.0.0.1:%d' % (h, self.servers.port) for h in LIST_HOSTS]
         for h in ('*.test', SCAM, '*.' + SCAM, 'francescas.com', '*.francescas.com', *extra_hosts):
             rules.append('MAP %s 127.0.0.1:%d' % (h, self.servers.port))
@@ -88,10 +90,12 @@ class Run:
                 '--host-resolver-rules=' + ', '.join(rules)]
         if os.environ.get('LOOKTWICE_NO_SANDBOX'):
             args.append('--no-sandbox')  # CI runners on Ubuntu 24.04 can't use Chrome's sandbox
-        b = Browser(args + ['about:blank'], os.path.join(self.tmp, profile + '.log'))
+        b = Browser(args + list(extra_args) + ['about:blank'], os.path.join(self.tmp, profile + '.log'))
         self.browser = b
         b.on('Target.attachedToTarget', self._on_attached)
-        b.send('Target.setAutoAttach', {'autoAttach': True, 'waitForDebuggerOnStart': True, 'flatten': True})
+        # Chrome never puts a worker to sleep while it's being watched, so some tests don't watch.
+        workers = {} if watch_workers else {'filter': [{'type': t, 'exclude': True} for t in ('service_worker', 'browser', 'tab')] + [{}]}
+        b.send('Target.setAutoAttach', {'autoAttach': True, 'waitForDebuggerOnStart': True, 'flatten': True, **workers})
         return b
 
     def _on_attached(self, params, _session):
@@ -99,28 +103,29 @@ class Run:
         info = params['targetInfo']
         self.sessions[sid] = info
         try:
-            if info['type'] == 'service_worker':
-                # Capture the worker's requests from its very first one, then let it run.
-                self.browser.send('Network.enable', session=sid)
+            # Records requests from the very first one, then lets the target run.
+            if info['type'] in ('service_worker', 'page'):
+                self.browser.post('Network.enable', session=sid)
             if params.get('waitingForDebugger'):
-                self.browser.send('Runtime.runIfWaitingForDebugger', session=sid)
-            if info['type'] == 'page':
-                # Tabs opened by a page answer only after they run.
-                self.browser.send('Network.enable', session=sid)
+                self.browser.post('Runtime.runIfWaitingForDebugger', session=sid)
         except CDPError:
             pass
 
     def sw(self, expr, timeout=30):
-        """Evaluate in LookTwice's service worker (starts it if needed)."""
+        """Evaluate in LookTwice's service worker, once it's running."""
         b = self.browser
-        for _ in range(3):
-            targets = [t for t in b.send('Target.getTargets')['targetInfos']
-                       if t['type'] == 'service_worker' and t['url'].startswith(EXT + '/')]
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            targets = self.workers()
             if not targets:
-                time.sleep(0.3)
+                time.sleep(0.2)
                 continue
             sid = b.send('Target.attachToTarget', {'targetId': targets[0]['targetId'], 'flatten': True})['sessionId']
             try:
+                ready = b.send('Runtime.evaluate', {'expression': 'typeof chrome', 'returnByValue': True}, session=sid, timeout=5)
+                if ready['result'].get('value') != 'object':
+                    time.sleep(0.1)  # started, but not set up yet
+                    continue
                 res = b.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': True, 'returnByValue': True},
                              session=sid, timeout=timeout)
             finally:
@@ -132,6 +137,49 @@ class Run:
                 raise CDPError('worker threw: %s' % res['exceptionDetails'].get('exception', {}).get('description'))
             return res['result'].get('value')
         raise CDPError('service worker not found')
+
+    def install_like_a_user(self, path):
+        """Chrome forgets extensions loaded through its debugging connection at the next start.
+        Reloading it on chrome://extensions, as after an update, makes it a normal install."""
+        assert self.browser.send('Extensions.loadUnpacked', {'path': path})['id'] == EXT_ID
+        self.extensions_page('chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: true})')
+        self.extensions_page('chrome.developerPrivate.reload(%s, {failQuietly: true})' % json.dumps(EXT_ID))
+
+    def extensions_page(self, expr):
+        p = self.page('chrome://extensions/')
+        try:
+            return p.eval('(async () => (await %s) ?? null)()' % expr)
+        finally:
+            p.close()
+
+    def restart(self, kill=False, extra_args=()):
+        """Quits Chrome, or kills it like a crash or power cut would, and starts it with the same profile."""
+        if kill:
+            os.killpg(self.browser.pid, signal.SIGKILL)
+            os.waitpid(self.browser.pid, 0)
+        else:
+            self.browser.close()
+        return self.launch(extra_args=extra_args, **self.launch_options)
+
+    def stop_worker(self):
+        """Ends LookTwice's background worker, as Chrome does whenever it's idle."""
+        p = self.page('http://unit.test/tests/unit/none')
+        # Let go of it first: a worker that restarts while it's being watched stays paused.
+        for sid, info in list(self.sessions.items()):
+            if info['type'] == 'service_worker' and not info.get('detached'):
+                info['detached'] = True
+                try:
+                    self.browser.send('Target.detachFromTarget', {'sessionId': sid})
+                except CDPError:
+                    pass
+        p.send('ServiceWorker.enable')
+        p.send('ServiceWorker.stopAllWorkers')
+        wait_until(lambda: not self.workers(), what='worker stopped')
+        p.close()
+
+    def workers(self):
+        return [t for t in self.browser.send('Target.getTargets')['targetInfos']
+                if t['type'] == 'service_worker' and t['url'].startswith(EXT + '/')]
 
     def storage(self):
         return self.sw('chrome.storage.local.get(null)')
@@ -618,6 +666,26 @@ def main():
             assert v.returncode == 0, v.stdout + v.stderr
             return {'verify': v.stdout.strip()}
         r.check('install: the installed copy is unchanged after the whole run', still_locked)
+
+        def tampering():
+            env = dict(os.environ, HOME=r.home)
+            script = os.path.join(REPO, 'scripts', 'install.sh')
+            verify = lambda: subprocess.run(['sh', script, 'verify'], env=env, capture_output=True, text=True).returncode
+            found = {}
+            changes = {'one byte changed': lambda: open(os.path.join(installed, 'background.js'), 'a').write(' '),
+                       'a file added': lambda: open(os.path.join(installed, 'extra.js'), 'w').write(''),
+                       'a file removed': lambda: os.remove(os.path.join(installed, 'manifest.json'))}
+            for name, change in changes.items():
+                assert subprocess.run(['sh', script], env=env, capture_output=True).returncode == 0
+                assert verify() == 0
+                if sys.platform == 'darwin':
+                    subprocess.run(['chflags', '-R', 'nouchg', installed], check=True)
+                subprocess.run(['chmod', '-R', 'u+w', installed], check=True)
+                change()
+                found[name] = verify() == 2
+            assert all(found.values()), found
+            return found
+        r.check('tampering: the verify command notices any changed, added or removed file', tampering)
     finally:
         if r.browser:
             r.browser.close()
