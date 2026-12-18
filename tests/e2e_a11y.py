@@ -187,14 +187,15 @@ def main():
                 s.page.send('Emulation.setEmulatedMedia', {'features': [{'name': 'forced-colors', 'value': 'active'}]})
                 time.sleep(0.2)
                 for n in s.nodes():
-                    if n['tag'] == 'BUTTON' and s.box(n):
+                    is_card = 'card' in n['attrs'].get('class', '').split()  # its shadow disappears in this mode
+                    if (n['tag'] == 'BUTTON' or is_card) and s.box(n):
                         style = s.style(n)
                         if float(style['border-top-width'][:-2]) < 1 or style['border-top-style'] == 'none':
-                            out.setdefault(name, []).append(n['attrs'].get('aria-label') or n['text'])
+                            out.setdefault(name, []).append(n['attrs'].get('aria-label') or n['text'] or 'the card')
                 s.page.send('Emulation.setEmulatedMedia', {'features': []})
-            assert not out, 'buttons without a border: %s' % json.dumps(out)
+            assert not out, 'without a border: %s' % json.dumps(out)
             return {'screens': len(screens)}
-        r.check('high-contrast mode: every button can still be recognised', high_contrast)
+        r.check('high-contrast mode: every button and card still has a visible edge', high_contrast)
 
         def keyboard_card():
             p = shop('keys')

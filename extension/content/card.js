@@ -27,6 +27,7 @@
     .text { text-decoration: underline; white-space: nowrap; }
     .close { font-size: 18px; line-height: 1; padding: 3px; min-width: 26px; }
     :focus-visible { outline: 3px solid #2f6fdd; outline-offset: 1px; }
+    @media (forced-colors: active) { .card { border-style: solid; border-width: 2px 2px 2px 4px; } }
     @media print { :host { display: none !important; } }`;
   // Colors are written out in full, once for light and once for dark.
   const paint = (red, amber, back, text, soft, line, link) => `
