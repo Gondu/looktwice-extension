@@ -110,11 +110,11 @@ function since(time) {
 
 async function setUp() {
   const meta = await state.getMeta();
-  if (!meta.token) meta.token = state.newToken();
+  meta.token ??= await tokenInRules() ?? state.newToken();
   if (!meta.installedAt) meta.installedAt = Date.now();
   if (!(await state.getList())) meta.lastSuccessAt = 0; // missing or damaged: download it now
   await state.setMeta(meta);
-  await rebuildRules();
+  await rebuildRules(meta.token);
   await syncReminders();
   await syncCautions();
   await checkAccess();
@@ -210,6 +210,7 @@ async function planRetry(failures) {
 async function install(res, source, now) {
   const url = LIST_SOURCES[source];
   const [current, meta] = await Promise.all([state.getList(), state.getMeta()]);
+  meta.token ??= await tokenInRules() ?? state.newToken();
   meta.lastSuccessAt = now;
   meta.failures = 0;
   meta.lastError = null;
@@ -226,7 +227,7 @@ async function install(res, source, now) {
   if (decision?.action === 'hold') return finish(meta, current, { status: 'held', source });
   if (!decision || decision.action === 'same') {
     if (res.etag) meta.etags[url] = res.etag;
-    await rebuildRules(); // in case Chrome lost them
+    await rebuildRules(meta.token); // in case Chrome lost them
     return finish(meta, current, { status: 'unchanged', source });
   }
 
@@ -305,16 +306,25 @@ async function applyRules(domains, exceptions, token) {
   });
 }
 
-async function rebuildRules() {
-  const [domains, exceptions, meta] = await Promise.all([listedDomains(), state.getExceptions(), state.getMeta()]);
-  await applyRules(domains, Object.keys(exceptions), meta.token);
+async function rebuildRules(token) {
+  const [domains, exceptions] = await Promise.all([listedDomains(), state.getExceptions()]);
+  await applyRules(domains, Object.keys(exceptions), token);
 }
+
+/** The token in Chrome's blocking rule, or null. */
+async function tokenInRules() {
+  const [rule] = await chrome.declarativeNetRequest.getDynamicRules({ ruleIds: [RULE_IDS.REDIRECT] });
+  return /\?t=([0-9a-f]{32})#/.exec(rule?.action.redirect?.regexSubstitution)?.[1] ?? null;
+}
+
+/** The token that marks a warning as LookTwice's own. If the stored one is lost, the blocking rule still has it. */
+const warningToken = async () => (await state.getMeta()).token ?? tokenInRules();
 
 /** Sends open tabs that show a listed site to the warning page. */
 async function sweepTabs() {
   const listed = await getListed();
   if (listed.size === 0) return 0;
-  const { token } = await state.getMeta();
+  const token = await warningToken();
   const tabs = await chrome.tabs.query({});
   let count = 0;
   for (const tab of tabs) {
@@ -442,8 +452,7 @@ async function checkPage(features, sender) {
   const listed = findListed(shop.host, await getListed());
   if (listed) {
     if (await chosen(shop.host, tabId)) return;
-    const meta = await state.getMeta();
-    await chrome.tabs.update(tabId, { url: `${BLOCKED_PAGE}?t=${meta.token}#${sender.url}` });
+    await chrome.tabs.update(tabId, { url: `${BLOCKED_PAGE}?t=${await warningToken()}#${sender.url}` });
     return;
   }
   if (isWellKnown(shop.domain) || Object.hasOwn(await trustedShops(), shop.domain)) return;
@@ -560,8 +569,8 @@ async function listSummary() {
 
 /** Checks a warning-page request: token from our rule, a listed http(s) site. */
 async function checkBlocked(msg) {
-  const meta = await state.getMeta();
-  if (!meta.token || msg.token !== meta.token) return { ok: false, reason: 'token' };
+  const token = await warningToken();
+  if (!token || msg.token !== token) return { ok: false, reason: 'token' };
   const host = hostnameOf(msg.url);
   if (!host) return { ok: false, reason: 'url' };
   if (host === TEST_DOMAIN) return { ok: true, host, entry: host, test: true };

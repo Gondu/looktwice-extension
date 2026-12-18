@@ -282,6 +282,7 @@ def fault_tests(r):
 
     def lost_and_offline():
         r.sw('chrome.storage.local.clear().then(() => 1)')
+        assert r.blocked('http://%s/' % SCAM), 'the full warning, also before LookTwice has noticed the loss'
         r.stop_worker()
         r.wake()
         wait_until(lambda: r.sw("chrome.alarms.get('list-retry').then(a => a ?? null)"), timeout=20, what='retry planned')

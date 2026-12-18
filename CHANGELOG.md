@@ -17,6 +17,8 @@ That turned up these problems. Every bug fix has its own test.
   loading them in a frame.
 - Shops on popular shared platforms, such as Gumroad or Tumblr, are no longer
   exempt from the amber caution.
+- If LookTwice's stored data was lost, the red page could say "This warning can't
+  be shown" for a moment instead of giving the reason. The site was still stopped.
 - The text on the red page, in the settings and on the full-page caution was
   smaller than intended, about 11 pixels. It's 15 now.
 - The list check is stricter. It holds a change if more than 20% of the entries
