@@ -240,7 +240,7 @@ def build_brands(psl, rows, extra, rank, dictionary):
         key = r['item']
         e = by_key.setdefault(key, {'name': display_name(r['label']), 'domains': set(), 'tokens': set()})
         e['domains'].add(reg)
-        if m.fold(r['label']):  # there is a product named just "+"
+        if m.fold(display_name(r['label'])):  # there is a product named just "+"
             e['tokens'] |= name_tokens(r['label'])
     for name, domains, tokens in extra:
         key = 'extra:' + name
