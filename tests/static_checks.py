@@ -271,6 +271,17 @@ def check_wording():
     return problems
 
 
+def check_evidence():
+    """Every test that docs/EVIDENCE.md names must exist."""
+    tests = ''
+    for root, _, names in os.walk(os.path.join(REPO, 'tests')):
+        tests += ''.join(read(os.path.join(root, n)) for n in sorted(names) if n.endswith(('.py', '.test.js')))
+    named = [n for n in re.findall(r'`([^`\n]+)`', read(os.path.join(REPO, 'docs', 'EVIDENCE.md')))
+             if ' ' in n and not n.startswith(('python3 ', 'in this style'))]
+    problems = [] if len(named) > 40 else ['only %d test names found in docs/EVIDENCE.md' % len(named)]
+    return problems + ['docs/EVIDENCE.md names a test that does not exist: %s' % n for n in named if "'%s'" % n not in tests]
+
+
 def sizes():
     total = 0
     gz_total = 0
@@ -301,5 +312,6 @@ CHECKS = [
     ('files: no links, keys or unexpected files', check_files),
     ('text: every text key exists and is used', check_text_keys),
     ('wording: never "safe", and amber never says "scam"', check_wording),
+    ('evidence: every test that docs/EVIDENCE.md names exists', check_evidence),
     ('size: injected code and extension size', check_sizes),
 ]
