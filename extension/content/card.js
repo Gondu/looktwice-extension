@@ -22,9 +22,10 @@
     p, h2, ul { margin: 0; padding: 0; }
     b, .label { font-weight: 600; }
     button, summary { font: inherit; cursor: pointer; }
-    button { border: 0; background: transparent; color: inherit; border-radius: 6px; padding: 0 4px; }
+    /* The clear border shows up in high-contrast mode. Nothing to press is under 24 pixels. */
+    button { border: 1px solid transparent; background: transparent; color: inherit; border-radius: 6px; padding: 1px 4px; }
     .text { text-decoration: underline; white-space: nowrap; }
-    .close { font-size: 18px; line-height: 1; padding: 2px 6px; }
+    .close { font-size: 18px; line-height: 1; padding: 3px; min-width: 26px; }
     :focus-visible { outline: 3px solid #2f6fdd; outline-offset: 1px; }
     @media print { :host { display: none !important; } }`;
   // Colors are written out in full, once for light and once for dark.
@@ -73,7 +74,8 @@
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(CSS + css + COLORS);
     root.adoptedStyleSheets = [sheet];
-    const box = lt.el('div', { cls: `card ${cls}`, attrs: { role } }, content);
+    // The page around it can be in any language and reading direction.
+    const box = lt.el('div', { cls: `card ${cls}`, attrs: { role, lang: 'en', dir: 'ltr' } }, content);
     root.append(box);
     const card = {
       host,
@@ -84,7 +86,8 @@
       show() {
         // While a page's dialog is open, everything outside it ignores clicks.
         const place = lt.all('dialog:modal').pop() || lt.all(':root', 1)[0];
-        if (!host.isConnected || host.parentNode !== place) place.append(host);
+        // First, so it's the first thing the Tab key reaches.
+        if (!host.isConnected || host.parentNode !== place) place.prepend(host);
         host.popover = 'manual';
         if (host.matches(':popover-open')) host.hidePopover();
         host.showPopover();
