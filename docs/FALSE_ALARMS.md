@@ -1,9 +1,8 @@
 # How often is LookTwice wrong?
 
-Measured on 17 and 18 December 2026. A hidden Chrome with LookTwice opened 3,680
-real websites and recorded every warning. The second sample of shops ran with
-version 0.4.0. The other groups ran just before its last rule change, and what
-was recorded was then scored again with the new rules.
+Measured on 17 and 18 December 2026. A hidden Chrome with LookTwice opened 3,775
+real websites and recorded every warning. Most groups ran before the last rule
+changes. What was recorded was then scored again with the rules of version 1.0.0.
 
 ## Amber caution on honest sites
 
@@ -13,6 +12,7 @@ was recorded was then scored again with the new rules.
 | Small independent shops, first sample | 650 | 521 | 294 | **1** (0 after the fix) |
 | Small independent shops, second sample, opened after the fix | 650 | 528 | 328 | 0 |
 | Outlets, factory stores and discounters, chosen by hand | 180 | 79 | 54 | 0 |
+| People's own pages on Booth, Gumroad, itch.io, Substack and Wikidot | 95 | 92 | 4 | 0 |
 
 **The one mistake.** A real shop in Canada has a name made of two ordinary
 words, and one of them is also a brand. LookTwice took it for a copy of that
@@ -21,6 +21,11 @@ fixed: a brand whose name is an everyday word, a first name or a common surname
 now counts only if the page uses exactly that name, or that name with words
 like "outlet" or "store". Because a fix always works on the sites it was made
 for, a second sample was opened only afterwards.
+
+**Shared platforms.** Until version 1.0.0, pages on such platforms were never
+flagged, because the platform itself is popular. Now they're checked like any
+other site. Only 4 of the 92 looked like a shop, so this group says little about
+shops there.
 
 **What zero means.** No mistakes among 1,413 popular sites means the real rate
 is probably no higher than about 0.2%. For the 328 shops of the second sample
@@ -96,7 +101,7 @@ warnings cover different fakes.
 
 ```bash
 python3 tests/measure/sites.py             # builds the lists of sites
-python3 tests/measure/visit.py popular     # also: shops, shops-check, outlets
+python3 tests/measure/visit.py popular     # also: shops, shops-check, outlets, platforms
 python3 tests/measure/report.py            # the amber numbers
 python3 tests/measure/red.py               # the red numbers
 python3 tests/measure/addresses.py         # addresses and simulated copies

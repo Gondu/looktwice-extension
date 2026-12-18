@@ -39,6 +39,14 @@
       }
     }
   },
+  "continueConfirmIncognito": {
+    "message": "LookTwice will stop blocking $DOMAIN$ in this Incognito tab and remind you on each of its pages. Your choice isn't saved.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
   "continueYes": {
     "message": "Open the site anyway"
   },
@@ -60,6 +68,14 @@
     "message": "Matching list entry: $DOMAIN$",
     "placeholders": {
       "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "whyUpdated": {
+    "message": "List updated $DATE$",
+    "placeholders": {
+      "date": {
         "content": "$1"
       }
     }

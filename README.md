@@ -16,9 +16,9 @@ What you can count on:
 - **Free.** No account, no ads, no tracking, no paid services.
 - **No upkeep.** The list updates itself once a day while you browse.
 
-> Status: milestone 4 of 5. Both warnings work, and were tried on 2,541 real
-> websites: [how often LookTwice is wrong](docs/FALSE_ALARMS.md). Still to come:
-> a last check of every rule and document (5).
+It was tried on 2,633 real websites: [how often LookTwice is wrong](docs/FALSE_ALARMS.md).
+Every rule it was built to follow, with the proof or a plain "not met", is in
+[docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 | Red warning: on the scam list | Amber caution: looks fake |
 |---|---|
@@ -61,7 +61,9 @@ packages.
 Optional:
 
 - **Incognito:** on `chrome://extensions`, click **Details** under LookTwice and
-  turn on **Allow in Incognito**.
+  turn on **Allow in Incognito**. Nothing from Incognito windows is saved:
+  **Continue anyway** counts only for that tab, and flagged shops are forgotten
+  when you close the last Incognito window.
 - **Preloading:** Chrome may connect to a site you're typing before you press
   Return. To stop that, search Chrome's settings for "Preload pages" and turn
   it off. LookTwice still stops the page either way; this only stops the early
@@ -122,7 +124,8 @@ a public list of fake shops and scam sites updated several times a day.
 LookTwice stopped the page before it loaded. You can leave, or click
 **Continue anyway** and confirm. LookTwice then remembers your choice and shows
 a small reminder on every page of that site. You can undo it in LookTwice's
-settings with **Block again**.
+settings with **Block again**. Click **Why, and how to check** to see when the
+list was last updated and links to check the site yourself.
 
 **Amber, "This may be a fake shop":** the site isn't on the list, but the page
 shows several signs that fake shops have in common. Click **Why, and how to
@@ -143,8 +146,14 @@ enough:
 
 A caution needs 5 points, at least one sign of deception, and signs of at least
 two kinds. Very popular sites and the official sites of about 3,000 brands are
-never flagged. Fairly popular sites whose address resembles a brand need 8
-points.
+never flagged. Shops on a shared platform, such as Shopify, Gumroad or Blogspot,
+are checked like any other. Fairly popular sites whose address resembles a brand
+need 8 points. The reason for each number is in
+[`extension/lib/score.js`](extension/lib/score.js).
+
+The amber check looks at shops and payment pages. It doesn't check fake login
+pages, such as a copy of your bank's. Chrome's own Safe Browsing is there for
+those, so keep it on.
 
 The first page shows the full caution, later pages a small reminder, and a
 checkout page the full caution again. If a page hides the caution, LookTwice
@@ -183,8 +192,9 @@ and Google Chrome. It runs:
   site is a harmless local page, and the tests never visit a real website.
 - **Reliability tests:** Chrome is closed, restarted and killed, stored data is
   damaged, list hosts hang, and LookTwice is updated and switched off and on.
-- **Accessibility:** every screen is checked for contrast, names for screen
-  readers, button size, keyboard use, narrow windows and high-contrast mode.
+- **Incognito tests:** both warnings work there, and nothing is saved.
+- **Accessibility:** every screen is checked for contrast, text size, names for
+  screen readers, button size, keyboard use, narrow windows and high-contrast mode.
 - **Speed:** page loads with and without LookTwice, on a computer slowed down
   four times.
 

@@ -12,7 +12,7 @@ const STATES = {
 };
 
 async function render(tab) {
-  const res = await send({ type: 'popup:status', url: (tab && (tab.pendingUrl || tab.url)) || '' });
+  const res = await send({ type: 'popup:status', url: tab?.pendingUrl || tab?.url || '', tabId: tab?.id ?? -1 });
   if (!res) return;
   const { site } = res;
   const [title, detail, color] = STATES[site.state] || STATES.unsupported;

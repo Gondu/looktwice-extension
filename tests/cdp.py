@@ -188,7 +188,10 @@ class Browser:
             pass
         deadline = time.time() + 10
         while time.time() < deadline:
-            pid, _ = os.waitpid(self.pid, os.WNOHANG)
+            try:
+                pid, _ = os.waitpid(self.pid, os.WNOHANG)
+            except ChildProcessError:
+                return  # closed before
             if pid:
                 break
             time.sleep(0.1)
@@ -208,10 +211,11 @@ class Browser:
 class Page:
     """A tab, attached with a flat session."""
 
-    def __init__(self, browser, url='about:blank', context=None):
+    def __init__(self, browser, url='about:blank', context=None, target_id=None):
+        """Opens a new tab, or takes over the one with this target_id."""
         self.b = browser
         params = {'url': 'about:blank', **({'browserContextId': context} if context else {})}
-        self.target_id = browser.send('Target.createTarget', params)['targetId']
+        self.target_id = target_id or browser.send('Target.createTarget', params)['targetId']
         self.session = browser.send('Target.attachToTarget',
                                     {'targetId': self.target_id, 'flatten': True})['sessionId']
         self.send('Page.enable')
@@ -247,11 +251,13 @@ class Page:
         return res['result'].get('value')
 
     def texts(self):
-        """All text in the page, including closed shadow roots."""
+        """All text in the page, including closed shadow roots, but not what is marked hidden."""
         doc = self.send('DOM.getDocument', {'depth': -1, 'pierce': True})['root']
         out = []
 
         def walk(n):
+            if 'hidden' in n.get('attributes', [])[::2]:
+                return
             if n.get('nodeType') == 3 and n.get('nodeValue', '').strip():
                 out.append(n['nodeValue'].strip())
             for key in ('children', 'shadowRoots'):

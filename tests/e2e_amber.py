@@ -121,6 +121,16 @@ def main(part):
                 return {'signs': signs}
             r.check('amber: francescasonlinesale.com itself gets the caution when no list knows it', the_original)
 
+            def odd_addresses():
+                urls = ['http://my_shop.francescas-odd1.com/', 'http://-shop-.francescas-odd2.com/',
+                        'http://francescas-odd4.com/?ad=%s' % ('a' * 20000), 'http://francescas-odd5.com/#%s' % ('a' * 1000000)]
+                for url in urls:
+                    p = r.page(url)
+                    wait_until(lambda: has_caution(p), what='caution at ' + url[:60])
+                    p.close()
+                return {'addresses': len(urls), 'longest': max(map(len, urls))}
+            r.check('amber: odd subdomains and very long addresses do not get a shop past the check', odd_addresses)
+
             def demo():
                 server = subprocess.Popen([sys.executable, os.path.join(static_checks.REPO, 'tests', 'demo.py'), '0'], stdout=subprocess.PIPE, text=True)
                 try:
@@ -243,7 +253,7 @@ def main(part):
             # ---- popup, settings, test address ----------------------------------------------------
             def popup():
                 p = r.page(EXT + '/pages/popup.html')
-                ask = lambda u: p.eval("chrome.runtime.sendMessage({type: 'popup:status', url: %s}).then(r => r.site)" % json.dumps(u))
+                ask = lambda u: p.eval("chrome.runtime.sendMessage({type: 'popup:status', url: %s, tabId: -1}).then(r => r.site)" % json.dumps(u))
                 flagged, clear = ask('http://%s/x' % SHOP), ask('http://marias-knits.test/')
                 assert flagged['state'] == 'caution' and flagged['lines'], flagged
                 assert clear['state'] == 'clear' and clear['canCheckAge'], clear

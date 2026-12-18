@@ -1,4 +1,4 @@
-import { t, localize, el, link, send } from './ui.js';
+import { t, localize, el, link, send, formatDate } from './ui.js';
 
 // Refuse to show inside a frame, so no other page can embed or cover it.
 if (window.top !== window) {
@@ -26,7 +26,9 @@ async function main() {
   document.getElementById('why-list').append(
     t('whyList', info.list.name), ' ', link(info.list.homepage, t('aboutList')),
   );
-  document.getElementById('why-entry').textContent = t('whyEntry', info.entry);
+  document.getElementById('why-entry').textContent = info.list.modified
+    ? `${t('whyEntry', info.entry)} · ${t('whyUpdated', formatDate(info.list.modified))}` : t('whyEntry', info.entry);
+  document.getElementById('why-address').textContent = info.reasons.join(' ');
   const checks = document.getElementById('checks');
   for (const [href, label] of info.links) checks.append(el('li', {}, [link(href, label)]));
 
@@ -38,7 +40,8 @@ async function main() {
   const actions = document.getElementById('actions');
   const confirm = document.getElementById('confirm');
   const error = document.getElementById('error');
-  document.getElementById('confirm-text').textContent = t('continueConfirm', info.entry);
+  document.getElementById('confirm-text').textContent = t(
+    chrome.extension.inIncognitoContext ? 'continueConfirmIncognito' : 'continueConfirm', info.entry);
 
   document.getElementById('leave').addEventListener('click', leave);
   document.getElementById('continue').addEventListener('click', () => {

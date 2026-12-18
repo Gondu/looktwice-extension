@@ -25,8 +25,8 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 
 # Stand-ins for unlisted copies of francescas.com, all served from one folder.
 # Each test uses its own address, because LookTwice remembers flagged shops.
 def is_copycat(host):
-    name, _, ending = (host[4:] if host.startswith('www.') else host).rpartition('.')
-    return ending in ('com', 'shop') and '.' not in name and name.startswith('francescas') and name != 'francescas'
+    name, ending = host.split('.')[-2:] if '.' in host else (host, '')
+    return ending in ('com', 'shop') and name.startswith('francescas') and name != 'francescas'
 
 
 class ListHost:

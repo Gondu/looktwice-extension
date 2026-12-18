@@ -1,15 +1,44 @@
-// What LookTwice remembers only until Chrome is closed (chrome.storage.session
-// is kept in memory, never on disk): shops that got a caution, domain ages
-// the user looked up, and tabs where a page tried to hide the caution.
+// What LookTwice remembers only until Chrome is closed, never on disk: shops
+// that got a caution, domain ages the user looked up, and tabs where a page
+// tried to hide the caution.
+//
+// Incognito windows have their own LookTwice worker (manifest: "split").
+// Chrome shares chrome.storage between that worker and the normal one, so
+// what belongs to Incognito goes into a database instead. Chrome keeps it in
+// memory and erases it with the last Incognito window.
+//
 // Changes run one after another, so two tabs can't overwrite each other.
 
+export const INCOGNITO = chrome.extension.inIncognitoContext;
+
 const MAX = 300;
-const KEYS = ['cautions', 'ages', 'hidden'];
+const KEYS = ['cautions', 'ages', 'hidden', 'trusted', 'passes'];
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+function database(mode, use) {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open('incognito', 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore('data');
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const job = db.transaction('data', mode);
+      const request = use(job.objectStore('data'));
+      job.oncomplete = () => resolve(request.result);
+      job.onabort = () => reject(job.error);
+      db.close(); // once the job is done
+    };
+  });
+}
+
+const memory = INCOGNITO ? {
+  get: async () => (await database('readonly', (data) => data.get('all'))) || {},
+  set: (all) => database('readwrite', (data) => data.put(all, 'all')),
+} : chrome.storage.session;
+
 async function read() {
-  const stored = await chrome.storage.session.get(KEYS);
+  const stored = await memory.get(KEYS);
   return Object.fromEntries(KEYS.map((key) => [key, isObj(stored[key]) ? stored[key] : {}]));
 }
 
@@ -24,14 +53,14 @@ function update(change) {
       const names = Object.keys(data[key]);
       for (const name of names.slice(0, Math.max(0, names.length - MAX))) delete data[key][name]; // oldest first
     }
-    await chrome.storage.session.set(data);
+    await memory.set(data);
     return result;
   });
   queue = job.catch(() => {});
   return job;
 }
 
-/** {domain: {signs, at, incognito, quiet}} */
+/** {domain: {signs, at, quiet}} */
 export const getCautions = async () => (await read()).cautions;
 
 export const setCaution = (domain, info) => update(({ cautions }) => {
@@ -43,24 +72,36 @@ export const removeCaution = (domain) => update(({ cautions }) => { delete cauti
 /** Registration time of a domain the user asked about, or 0. */
 export const getAge = async (domain) => (await read()).ages[domain]?.registeredAt || 0;
 
-export const setAge = (domain, registeredAt, incognito) => update(({ ages }) => { ages[domain] = { registeredAt, incognito }; });
+export const setAge = (domain, registeredAt) => update(({ ages }) => { ages[domain] = { registeredAt }; });
 
 /** The address a tab showed before LookTwice took over with the full page. */
-export const getHidden = async (tabId) => (await read()).hidden[tabId] || null;
+export const getHidden = async (tabId) => (await read()).hidden[tabId]?.url || null;
 
-export const setHidden = (tabId, info) => update(({ hidden }) => { hidden[tabId] = info; });
+export const setHidden = (tabId, url) => update(({ hidden }) => {
+  // A page can make its address huge, so that it no longer fits in memory.
+  hidden[tabId] = { url: url.length <= 8192 ? url : `${new URL(url).origin}/` };
+});
 
 export const removeHidden = (tabId) => update(({ hidden }) => { delete hidden[tabId]; });
 
-/** Forgets everything from Incognito windows. Returns true if a caution was among it. */
-export const forgetIncognito = () => update((data) => {
-  let changed = false;
-  for (const key of KEYS) {
-    for (const [name, info] of Object.entries(data[key])) {
-      if (!info.incognito) continue;
-      delete data[key][name];
-      if (key === 'cautions') changed = true;
-    }
-  }
-  return changed;
+// ---- Incognito only: choices that end with it --------------------------------
+/** {domain: {addedAt}} for shops the user turned caution warnings off for. */
+export const getTrusted = async () => (await read()).trusted;
+
+export const setTrusted = (domain, on) => update(({ trusted }) => {
+  if (on) trusted[domain] = { addedAt: Date.now() };
+  else delete trusted[domain];
+});
+
+/** {tabId: [domains]} for reported sites the user chose to open in that tab. */
+export const getPasses = async () => (await read()).passes;
+
+export const addPass = (tabId, domain) => update(({ passes }) => {
+  passes[tabId] = [...new Set([...(passes[tabId] || []), domain])];
+});
+
+/** Forgets a closed tab. */
+export const removeTab = (tabId) => update(({ hidden, passes }) => {
+  delete hidden[tabId];
+  delete passes[tabId];
 });

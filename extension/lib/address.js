@@ -37,7 +37,7 @@ let psl = null;
 
 function rules() {
   if (!psl) {
-    psl = { plain: new Set(), wild: new Set(), except: new Set() };
+    psl = { plain: new Set(OPEN_PLATFORMS), wild: new Set(), except: new Set() };
     for (const rule of PSL_RULES().split('\n')) {
       if (rule.startsWith('!')) psl.except.add(rule.slice(1));
       else if (rule.startsWith('*.')) psl.wild.add(rule.slice(2));
@@ -46,6 +46,14 @@ function rules() {
   }
   return psl;
 }
+
+// Popular sites where anyone can open a page or a shop at a subdomain, missing
+// from the Public Suffix List. Each subdomain counts as a site of its own, so a
+// fake shop there doesn't share the platform's good name.
+const OPEN_PLATFORMS = [
+  'booth.pm', 'fc2.com', 'gumroad.com', 'itch.io',
+  'medium.com', 'payhip.com', 'substack.com', 'tumblr.com', 'wikidot.com',
+];
 
 /**
  * Splits a hostname at its public suffix: "shop.example.co.uk" gives

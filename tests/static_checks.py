@@ -35,7 +35,7 @@ FORBIDDEN = [
     (r'createContextualFragment|DOMParser|srcdoc', 'HTML parsing'),
     (r'onMessageExternal|onConnectExternal|connectExternal', 'external messaging'),
     (r'postMessage|addEventListener\(\s*[\'"]message[\'"]', 'window messaging'),
-    (r'document\.cookie|localStorage|indexedDB', 'page storage'),
+    (r'document\.cookie|localStorage', 'page storage'),
     (r'\bchrome\.(?:history|cookies|webRequest|tabs\.executeScript|debugger|management)\b', 'unneeded Chrome API'),
 ]
 
@@ -119,6 +119,8 @@ def check_manifest():
         problems.append('permissions changed: %r' % m.get('permissions'))
     if m.get('host_permissions') != EXPECTED_HOSTS:
         problems.append('host_permissions changed: %r' % m.get('host_permissions'))
+    if m.get('incognito') != 'split':
+        problems.append('incognito must be "split": otherwise the warning page cannot open in Incognito')
     if 'optional_permissions' in m or 'optional_host_permissions' in m:
         problems.append('optional permissions are not expected')
     if m.get('externally_connectable') != {'ids': [], 'matches': []}:
@@ -180,8 +182,14 @@ def check_code_rules():
                 r'\bfetch\b|\.src\s*=|\.href\s*=|(?:createElement|make|el)\(\s*[\'"](?:script|iframe|img|link|form|object|embed)',
                 strip_comments(read(path))):
             problems.append('%s must not load anything' % rel(path))
+    for path in files('.js'):
+        if 'indexedDB' in read(path) and rel(path) != os.path.join('extension', 'lib', 'session.js'):
+            problems.append('%s uses indexedDB; only lib/session.js may, for Incognito' % rel(path))
     for path in files('.html'):
         html = read(path)
+        words = re.sub(r'<title>LookTwice</title>|<[^>]*>', '', html).strip()
+        if words:
+            problems.append('%s has text outside the locale file: %r' % (rel(path), words[:40]))
         if re.search(r'<script(?![^>]*\bsrc=)[^>]*>', html, re.I):
             problems.append('%s has an inline script' % rel(path))
         if re.search(r'\son[a-z]+\s*=', html, re.I):
@@ -253,6 +261,27 @@ def check_text_keys():
     return problems
 
 
+def check_wording():
+    """LookTwice never says that a site is safe, and never calls an unlisted shop a scam."""
+    texts = {k: v['message'] for k, v in json.loads(read(os.path.join(EXT, '_locales', 'en', 'messages.json'))).items()}
+    problems = ['%s promises too much: %s' % (k, v) for k, v in texts.items()
+                if re.search(r'\b(?:safe|secure|verified|legit\w*|trustworthy|guarantee\w*|unhackable)\b', v, re.I) and k != 'checkSafeBrowsing']
+    problems += ['%s calls an unlisted shop a scam: %s' % (k, v) for k, v in texts.items()
+                 if re.match(r'caution|sign|reminderCaution', k) and re.search(r'\b(?:scam|fraud)', v, re.I) and k != 'signCheapEnding']
+    return problems
+
+
+def check_evidence():
+    """Every test that docs/EVIDENCE.md names must exist."""
+    tests = ''
+    for root, _, names in os.walk(os.path.join(REPO, 'tests')):
+        tests += ''.join(read(os.path.join(root, n)) for n in sorted(names) if n.endswith(('.py', '.test.js')))
+    named = [n for n in re.findall(r'`([^`\n]+)`', read(os.path.join(REPO, 'docs', 'EVIDENCE.md')))
+             if ' ' in n and not n.startswith(('python3 ', 'in this style'))]
+    problems = [] if len(named) > 40 else ['only %d test names found in docs/EVIDENCE.md' % len(named)]
+    return problems + ['docs/EVIDENCE.md names a test that does not exist: %s' % n for n in named if "'%s'" % n not in tests]
+
+
 def sizes():
     total = 0
     gz_total = 0
@@ -282,5 +311,7 @@ CHECKS = [
     ('code: no unsafe patterns or unexpected addresses', check_code_rules),
     ('files: no links, keys or unexpected files', check_files),
     ('text: every text key exists and is used', check_text_keys),
+    ('wording: never "safe", and amber never says "scam"', check_wording),
+    ('evidence: every test that docs/EVIDENCE.md names exists', check_evidence),
     ('size: injected code and extension size', check_sizes),
 ]

@@ -18,7 +18,7 @@ import static_checks  # noqa: E402
 from e2e import Run  # noqa: E402
 
 CACHE = os.path.join(static_checks.REPO, 'tools', '.cache', 'measure')
-GROUPS = ('popular', 'shops', 'shops-check', 'outlets')
+GROUPS = ('popular', 'shops', 'shops-check', 'outlets', 'platforms')
 WAYS = {'shipped': '/extension/lib/score.js', 'no popular exemption': '/tools/.cache/measure/v1/lib/score.js',
         'no exemption': '/tools/.cache/measure/v2/lib/score.js'}
 

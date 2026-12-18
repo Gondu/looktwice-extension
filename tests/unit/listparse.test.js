@@ -31,7 +31,7 @@ test('list: never-flag entries are dropped, not blocked', () => {
 });
 
 test('list: a few bad lines are dropped', () => {
-  const bad = ['1.2.3.4', 'localhost', '*.wild.example', 'bad_name.example', 'ünicode.example'];
+  const bad = ['1.2.3.4', 'localhost', '*.wild.example', 'bad!name.example', 'ünicode.example'];
   const r = parse(makeList({ extra: bad }));
   ok(r.ok, JSON.stringify(r));
   eq(r.stats.invalid, 5);
@@ -51,6 +51,9 @@ test('list: rejects bad headers', () => {
   eq(parse(makeList({ version: '2026.1217.2014.00"},{' })).error, 'bad-version');
   eq(parse(makeList({ modified: 'yesterday' })).error, 'bad-date');
   eq(parse(makeList({ modified: '17 Dec 2027 20:14 UTC' })).error, 'date-in-future');
+  for (const version of ['9999.9999.9999.99', '2027.0101.0000.00', '2026.1219.0000.00']) {
+    eq(parse(makeList({ version })).error, 'date-in-future', `${version} would block every later list`);
+  }
   eq(parse(makeList({ declared: 'many' })).error, 'bad-count');
 });
 
@@ -101,23 +104,37 @@ test('speed: parsing a 10,000-entry list', () => {
   return { ms: Math.round(performance.now() - start) };
 });
 
+/** A list as decideUpdate sees it: sites number `from` up to `to`. */
+function version(v, from, to) {
+  const domains = Array.from({ length: to - from }, (_, i) => `fake-${from + i}.example`);
+  return { version: v, domains, count: domains.length };
+}
+
 test('update policy: same or older version is not installed', () => {
-  const parsed = { version: '2026.1217.2014.00', domains: new Array(3000) };
-  eq(decideUpdate(parsed, { version: '2026.1217.2014.00', count: 3000 }, null, NOW, LIMITS).action, 'same');
-  eq(decideUpdate(parsed, { version: '2026.1218.0001.00', count: 3000 }, null, NOW, LIMITS).action, 'same');
+  const parsed = version('2026.1217.2014.00', 0, 3000);
+  eq(decideUpdate(parsed, version('2026.1217.2014.00', 0, 3000), null, NOW, LIMITS).action, 'same');
+  eq(decideUpdate(parsed, version('2026.1218.0001.00', 0, 3000), null, NOW, LIMITS).action, 'same');
   eq(decideUpdate(parsed, null, null, NOW, LIMITS).action, 'install', 'first list');
-  eq(decideUpdate(parsed, { version: '2026.1216.0000.00', count: 2900 }, null, NOW, LIMITS).action, 'install');
+  eq(decideUpdate(parsed, version('2026.1216.0000.00', 100, 3000), null, NOW, LIMITS).action, 'install');
 });
 
 test('update policy: a big change waits 48 hours', () => {
-  const current = { version: '2026.1216.0000.00', count: 10000 };
-  const small = { version: '2026.1217.0000.00', domains: new Array(3000) };
+  const current = version('2026.1216.0000.00', 0, 10000);
+  const small = version('2026.1217.0000.00', 0, 3000);
   const first = decideUpdate(small, current, null, NOW, LIMITS);
   eq(first.action, 'hold');
   eq(first.pendingBig, { firstSeenAt: NOW });
   eq(decideUpdate(small, current, first.pendingBig, NOW + 24 * 3600e3, LIMITS).action, 'hold');
   const later = decideUpdate(small, current, first.pendingBig, NOW + 48 * 3600e3, LIMITS);
   eq(later, { action: 'install', pendingBig: null });
-  const normal = decideUpdate({ version: '2026.1217.0000.00', domains: new Array(9500) }, current, first.pendingBig, NOW, LIMITS);
+  const normal = decideUpdate(version('2026.1217.0000.00', 500, 10500), current, first.pendingBig, NOW, LIMITS);
   eq(normal, { action: 'install', pendingBig: null }, 'a normal list clears the hold');
+  eq(decideUpdate(current, current, first.pendingBig, NOW, LIMITS), { action: 'same', pendingBig: null }, 'so does the old one');
+});
+
+test('update policy: swapping the sites counts as a big change, even if the number stays the same', () => {
+  const current = version('2026.1216.0000.00', 0, 10000);
+  eq(decideUpdate(version('2026.1217.0000.00', 5000, 15000), current, null, NOW, LIMITS).action, 'hold', 'half replaced');
+  eq(decideUpdate(version('2026.1217.0000.00', 0, 12500), current, null, NOW, LIMITS).action, 'hold', '25% added');
+  eq(decideUpdate(version('2026.1217.0000.00', 1000, 11000), current, null, NOW, LIMITS).action, 'install', '10% replaced');
 });

@@ -1,6 +1,38 @@
 # Changelog
 
-## 0.4.0 (milestone 4, unreleased)
+## 1.0.0 (milestone 5, December 2026)
+
+Every rule checked one by one, with the proof in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+That turned up these problems. Every bug fix has its own test.
+
+- **Incognito now shows LookTwice's warnings.** Until now, listed sites were stopped
+  there, but Chrome showed its own "blocked" error page instead of the red warning.
+  The 0.3.0 notes said Incognito worked; that test was too weak to notice.
+- **Incognito leaves nothing behind.** "Continue anyway" counts for that tab only,
+  and everything is forgotten with the last Incognito window.
+- A shop could avoid the amber caution with an odd subdomain (such as one with an
+  underscore) or a very long address. A listed site with such an address was
+  stopped, but the red page couldn't say why.
+- Other websites could find out which listed sites you had chosen to open, by
+  loading them in a frame.
+- Shops on popular shared platforms, such as Gumroad or Tumblr, are no longer
+  exempt from the amber caution.
+- If LookTwice's stored data was lost, the red page could say "This warning can't
+  be shown" for a moment instead of giving the reason. The site was still stopped.
+- The text on the red page, in the settings and on the full-page caution was
+  smaller than intended, about 11 pixels. It's 15 now.
+- The list check is stricter. It holds a change if more than 20% of the entries
+  are added or removed at once (it was 40% in total size), and rejects a version
+  dated in the future.
+- The red page shows when the list was last updated, and whose brand name the
+  address uses.
+- Each weight in `extension/lib/score.js` now has its reason next to it.
+
+Known gap: fake login pages get no amber caution, only fake shops do.
+
+Permissions: unchanged. Privacy: nothing new is sent or stored.
+
+## 0.4.0 (milestone 4, 18 December 2026)
 
 False alarms, measured on real websites, and accessibility.
 
@@ -20,7 +52,7 @@ False alarms, measured on real websites, and accessibility.
 
 Permissions and privacy: unchanged.
 
-## 0.3.0 (milestone 3, unreleased)
+## 0.3.0 (milestone 3, 17 December 2026)
 
 Reliability, and more attacks on the amber caution.
 
@@ -45,12 +77,12 @@ Fixed, each with a test that failed before:
 - Text made to be slow to search can no longer freeze the page check.
 
 Tested without needing a change: closing, restarting and crashing Chrome (also
-in the middle of a download), restored tabs, Incognito, and broken or hostile
+in the middle of a download), restored tabs, and broken or hostile
 answers from a domain registry.
 
 Permissions and privacy: unchanged.
 
-## 0.2.0 (milestone 2, unreleased)
+## 0.2.0 (milestone 2, 17 December 2026)
 
 The amber caution for shops that look fake but aren't on the scam list.
 
@@ -80,7 +112,7 @@ Privacy: shops that got a caution are kept in memory until Chrome closes. Shops
 you trust are stored. The registry of a domain is contacted only when you click
 "Check domain age".
 
-## 0.1.0 (milestone 1, unreleased)
+## 0.1.0 (milestone 1, 17 December 2026)
 
 First version: the red warning.
 
