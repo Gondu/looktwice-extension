@@ -10,8 +10,7 @@
     lt.openCaution();
     return;
   }
-  const { t, el } = lt;
-  const send = (type) => chrome.runtime.sendMessage({ type }).catch(() => null);
+  const { t, el, send } = lt;
 
   const CSS = `
     .card { width: min(360px, calc(100vw - 24px)); padding: 14px; }
@@ -19,53 +18,65 @@
     h2 { font-size: 17px; line-height: 1.3; font-weight: 650; }
     .lead { margin-top: 6px; overflow-wrap: anywhere; }
     .actions { margin-top: 12px; align-items: center; }
-    .leave { background: var(--text); color: var(--back); font-weight: 600; padding: 8px 14px; border-radius: 8px; }
-    details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .solid { font-weight: 600; padding: 8px 14px; border-radius: 8px; }
+    details { margin-top: 12px; padding-top: 10px; }
     summary { font-weight: 600; border-radius: 6px; }
     ul { margin: 8px 0 0 18px; overflow-wrap: anywhere; }
     li { margin-top: 4px; }
     .links { list-style: none; margin-left: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
-    a { color: var(--link); }
-    .soft { color: var(--soft); font-size: 13px; margin-top: 8px; }
+    .soft { font-size: 13px; margin-top: 8px; }
     .age { margin-top: 10px; }
-    .outline { border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; }`;
+    .outline { padding: 5px 10px; border-radius: 8px; }`;
 
   let card = null;
   let visible = false;
   let opening = false;
 
   // ---- watching for a page that hides or covers the caution ------------------
+  const TICK = 400;
   let timer = 0;
   let strikes = 0;
-  let hiddenSince = 0;
+  let hidden = 0; // goes up while the caution can't be used, slowly down while it can
+  let calm = 0;
   const observer = new IntersectionObserver((entries) => {
     const entry = entries[entries.length - 1];
     visible = entry.isIntersecting && entry.isVisible;
   }, { trackVisibility: true, delay: 200, threshold: [0, 0.5, 1] });
 
+  /** Really visible, about its normal size, and the thing a click in its middle would hit. */
+  function usable() {
+    if (!visible) return false;
+    const { left, top, width, height } = card.host.getBoundingClientRect();
+    if (width < Math.min(200, innerWidth / 2) || height < 60) return false;
+    return Document.prototype.elementFromPoint.call(document, left + width / 2, top + height / 2) === card.host;
+  }
+
+  function takeOver() {
+    clearInterval(timer);
+    send('caution:tampered');
+  }
+
   function watch() {
-    hiddenSince = 0;
     clearInterval(timer);
     timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      if (!lt.listening()) { // the page wiped our listeners: the buttons are dead
+        takeOver();
+        return;
+      }
       const gone = !card.host.isConnected || !card.host.matches(':popover-open');
-      if (visible && !gone) {
-        hiddenSince = 0;
+      if (!gone && usable()) {
+        hidden = Math.max(0, hidden - 0.5);
+        if (++calm >= 25) strikes = 0; // 10 quiet seconds
         return;
       }
-      if (document.visibilityState === 'hidden') {
-        hiddenSince = 0;
-        return;
-      }
-      hiddenSince ||= performance.now();
-      if (!gone && performance.now() - hiddenSince < 1500) return;
-      hiddenSince = 0;
-      if (++strikes >= 3) {
-        clearInterval(timer);
-        send('caution:tampered');
-        return;
-      }
-      raise();
-    }, 400);
+      calm = 0;
+      hidden++;
+      if (!gone && hidden < 4) return;
+      hidden = 0;
+      if (++strikes >= 3) takeOver();
+      else raise();
+    }, TICK);
   }
 
   function raise() {
@@ -101,7 +112,7 @@
           el('button', { cls: 'close', text: '×', act: 'close', attrs: { 'aria-label': t('cautionHide') } }),
         ]),
         el('p', { cls: 'lead', text: info.lead }),
-        el('div', { cls: 'row actions' }, [el('button', { cls: 'leave', text: t('leave'), act: 'leave' })]),
+        el('div', { cls: 'row actions' }, [el('button', { cls: 'solid', text: t('leave'), act: 'leave' })]),
         el('details', {}, [
           el('summary', { text: t('whySummary') }),
           el('ul', {}, info.signs.map((text) => el('li', { text }))),
@@ -113,7 +124,7 @@
         ]),
       ],
       actions: {
-        leave: () => send('leave'),
+        leave: lt.leave,
         close: () => {
           if (visible) close();
         },

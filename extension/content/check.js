@@ -26,21 +26,32 @@
   const lt = { all, make: (tag) => doc.createElement.call(document, tag), onClick: null, full: false, runs: 0, ms: 0 };
   Object.defineProperty(globalThis, KEY, { value: lt });
   // Registered before any page script runs, so a page can't swallow clicks
-  // on LookTwice's buttons.
+  // on LookTwice's buttons. A page that rewrites itself with document.open()
+  // wipes every listener; lt.listening() notices that.
   addEventListener('click', (event) => lt.onClick?.(event), true);
+  const ping = `looktwice-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`; // works on http pages too
+  let heard = false;
+  addEventListener(ping, () => { heard = true; }, true);
+  lt.listening = () => {
+    heard = false;
+    dispatchEvent(new Event(ping));
+    return heard;
+  };
 
+  // Every pattern has a limit on how far it looks, so no text can make it slow.
   const MAX_TEXT = 150000;
-  const PRICE = /(?:[$€£¥₹]|\b(?:USD|EUR|GBP|CAD|AUD)\b)\s?\d[\d.,]*|\d[\d.,]*\s?(?:[€£]|\b(?:USD|EUR|GBP|CAD|AUD|kr|zł)\b)/g;
+  const MAX_NODES = 50000;
+  const PRICE = /(?:[$€£¥₹]|\b(?:USD|EUR|GBP|CAD|AUD)\b)\s?\d[\d.,]{0,14}|(?<![\d.,])\d[\d.,]{0,14}\s?(?:[€£]|\b(?:USD|EUR|GBP|CAD|AUD|kr|zł)\b)/g;
   const CART = /\b(?:add to (?:cart|bag|basket)|buy now|check ?out|cart|basket|warenkorb|panier|carrello|carrito)\b/i;
   const PAY_PATH = /(?:^|\/)(?:checkouts?|payments?|pay|billing|kasse)(?:[/.]|$)/i;
   const CLOSING = /\b(?:store|shop|we(?:'|’)?(?: a)?re) (?:is )?closing\b|\bclosing[- ](?:down|sale|forever)\b|\beverything must go\b|\bgoing out of business\b|\bliquidation sale\b/i;
   const RISKY = /\b(?:pay(?:ments?|able|ing)?|accept(?:ed|ing|s)?|check ?out)\b[^.]{0,80}\b(?:bitcoin|btc|usdt|crypto(?:currency|currencies)?|ethereum|zelle|cash ?app|western union|moneygram|(?:wire|bank) transfer)\b|\bpay(?:ments?)? (?:with|by|via|using)[^.\n]{0,30}\bgift cards?\b/i;
   const SAFE = /visa|master ?card|\bamex\b|american[ -]?express|paypal|apple[ _-]?pay|google[ _-]?pay|shop[ _-]?pay|klarna|afterpay|clearpay|affirm|credit card|debit card|card number|kreditkarte|carte bancaire/i;
-  const PHONE = /(?:phone|tel|call|text|mobile|hotline|whatsapp|customer (?:service|care))[^\d+]{0,30}[+(]?\d[\d\s().-]{6,}\d|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d{1,3}[\s.(-]{0,2}\d[\d\s().-]{6,}\d/i;
-  const STREET = /\b\d{1,6}[a-z]?,? (?:[\w.'’-]+ ){1,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|parkway|pkwy|highway|hwy|court|ct|square|suite|floor)\b|\b[A-Z]{2},? \d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}\b|(?:stra(?:ß|ss)e|str\.|rue|via|calle|plaza|laan|straat)[^\n]{0,40}\d|\bp\.? ?o\.? box \d/i;
+  const PHONE = /(?:phone|tel|call|text|mobile|hotline|whatsapp|customer (?:service|care))[^\d+]{0,30}[+(]?\d[\d\s().-]{6,24}\d|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d{1,3}[\s.(-]{0,2}\d[\d\s().-]{6,24}\d/i;
+  const STREET = /\b\d{1,6}[a-z]?,? (?:[\w.'’-]{1,30} ){1,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|parkway|pkwy|highway|hwy|court|ct|square|suite|floor)\b|\b[A-Z]{2},? \d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}\b|(?:stra(?:ß|ss)e|str\.|rue|via|calle|plaza|laan|straat)[^\n]{0,40}\d|\bp\.? ?o\.? box \d/i;
   const COMPANY = /\b(?:inc|llc|ltd|limited|gmbh|corp|corporation|pty|plc|b\.?v|s\.?r\.?l|s\.?a\.?s|aps|oy)\b\.?/i;
-  const HOLDER = /(?:©|\(c\)|\bcopyright\b)[\s©]*(?:\d{4}(?:\s*[-–]\s*\d{4})?)?[\s,]*([^\n|.,©]{2,60})/i;
-  const WEBMAIL = /[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|qq|163|126|proton|protonmail|aol|gmx|mail)\.(?:com|me|net|de|ru)\b/i;
+  const HOLDER = /(?:©|\(c\)|\bcopyright\b)[\s©]{0,10}(?:\d{4}(?:\s{0,3}[-–]\s{0,3}\d{4})?)?[\s,]{0,10}([^\n|.,©]{2,60})/i;
+  const WEBMAIL = /(?<![\w.+-])[\w.+-]{1,64}@(?:gmail|outlook|hotmail|yahoo|qq|163|126|proton|protonmail|aol|gmx|mail)\.(?:com|me|net|de|ru)\b/i;
   const SOCIAL = /facebook|instagram|tiktok|pinterest|twitter|youtube/i;
   const NOT_TEXT = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA']);
 
@@ -50,14 +61,16 @@
     const walker = doc.createTreeWalker.call(document, body, NodeFilter.SHOW_TEXT);
     const parts = [];
     let size = 0;
-    while (size < MAX_TEXT && walker.nextNode()) {
+    let nodes = 0;
+    while (size < MAX_TEXT && nodes < MAX_NODES && walker.nextNode()) {
+      nodes++;
       const value = walker.currentNode.nodeValue;
       if (NOT_TEXT.has(walker.currentNode.parentNode.nodeName)) continue;
       if (value.length < 2 && !/[$€£¥₹©]/.test(value)) continue;
       parts.push(value);
       size += value.length;
     }
-    let cut = size >= MAX_TEXT;
+    let cut = size >= MAX_TEXT || nodes >= MAX_NODES;
     if (cut) {
       // Too long to read to the end: the footer holds the shop's details.
       const footer = all('footer').pop();
@@ -77,6 +90,14 @@
   /** Crossed-out prices next to a lower one, and how many are 60% off or more. */
   function discounts() {
     const seen = new Set();
+    const texts = new Map(); // products share their outer boxes: read each box once
+    const read = (box) => {
+      if (!texts.has(box)) {
+        const text = textOf(box);
+        texts.set(box, text.length > 400 ? null : text);
+      }
+      return texts.get(box);
+    };
     let count = 0;
     let deep = 0;
     for (const el of all('s, del, strike, [class*="compare" i], [class*="was-" i], [class*="old-price" i], [class*="price-old" i], [class*="original" i]')) {
@@ -85,8 +106,8 @@
       if (!found) continue;
       const before = amount(found[0]);
       for (let box = parentOf(el), up = 0; box && up < 4; box = parentOf(box), up++) {
-        const around = textOf(box);
-        if (around.length > 400 || seen.has(box)) break;
+        const around = read(box);
+        if (around === null || seen.has(box)) break;
         // The highest lower price, so "4 payments of $5" isn't taken for the sale price.
         const now = Math.max(0, ...(around.match(PRICE) || []).map(amount).filter((n) => n < before));
         if (!now) continue;
@@ -102,19 +123,19 @@
   /** What the shop calls itself: its site name, title, logo and copyright line. */
   function claims(text) {
     const names = all('meta[property="og:site_name"], meta[name="application-name"]', 3).map((el) => attr(el, 'content'));
-    const title = all('head > title', 1).map(textOf)[0] || '';
+    const title = (all('head > title', 1).map(textOf)[0] || '').slice(0, 300);
     const parts = title.split(/\s+[|–—·:-]\s+|\s*\|\s*/);
     names.push(parts[0], parts[parts.length - 1]);
-    for (const el of all('header img[alt], a[href="/"] img[alt], img[class*="logo" i][alt]', 3)) names.push(attr(el, 'alt').replace(/\blogo\b/i, ''));
+    for (const el of all('header img[alt], a[href="/"] img[alt], img[class*="logo" i][alt]', 3)) names.push(attr(el, 'alt').slice(0, 300).replace(/\blogo\b/i, ''));
     const holder = HOLDER.exec(text);
     if (holder) names.push(holder[1].replace(/\ball rights.*/i, '').replace(COMPANY, ''));
-    return [...new Set(names.map((n) => n.trim().slice(0, 100)).filter(Boolean))].slice(0, 10);
+    return [...new Set(names.map((n) => n.slice(0, 300).trim().slice(0, 100)).filter(Boolean))].slice(0, 10);
   }
 
   function deadSocialLinks() {
     let dead = 0;
     for (const el of all('a', 2000).slice(-400)) {
-      const href = attr(el, 'href').trim();
+      const href = attr(el, 'href').slice(0, 500).trim();
       const label = `${href} ${attr(el, 'aria-label')} ${attr(el, 'title')} ${attr(el, 'class')} ${textOf(el).slice(0, 40)}`;
       if (SOCIAL.test(label) && /^(?:|#.*|\/|javascript:.*|(?:https?:)?\/\/(?:[\w-]+\.)?\w+\.com\/?)$/i.test(href)) dead++;
     }
@@ -124,7 +145,7 @@
   function paysSafely(text) {
     if (SAFE.test(text)) return true;
     return all('img, svg, use, [class*="payment" i]').some((el) => SAFE.test(
-      `${attr(el, 'alt')} ${attr(el, 'src').slice(0, 300)} ${attr(el, 'class')} ${attr(el, 'aria-label')} ${attr(el, 'href')} ${attr(el, 'id')}`));
+      ['alt', 'src', 'class', 'aria-label', 'href', 'id'].map((name) => attr(el, name).slice(0, 300)).join(' ')));
   }
 
   /** The summary for a shop or payment page; null for any other page. */

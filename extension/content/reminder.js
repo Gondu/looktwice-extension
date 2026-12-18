@@ -21,7 +21,7 @@
         lt.el('button', { cls: 'close', text: '×', act: 'close', attrs: { 'aria-label': lt.t('reminderHide') } }),
       ],
       actions: {
-        leave: () => chrome.runtime.sendMessage({ type: 'leave' }).catch(() => {}),
+        leave: lt.leave,
         close: () => {
           hidden = true;
           card.remove();
@@ -41,7 +41,7 @@
   }
 
   async function ask() {
-    const res = await chrome.runtime.sendMessage({ type: 'reminder:status' }).catch(() => null);
+    const res = await lt.send('reminder:status');
     kind = res?.show === true ? res.kind : null;
     update();
   }

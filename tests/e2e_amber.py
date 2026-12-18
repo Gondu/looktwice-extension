@@ -3,9 +3,10 @@
 Same setup as e2e.py: a throwaway profile, and every address resolves to the
 local test server or not at all. Uses the repo's extension folder directly.
 
-    python3 tests/e2e_amber.py            both parts
+    python3 tests/e2e_amber.py            all parts
     python3 tests/e2e_amber.py show       when and where the caution shows
     python3 tests/e2e_amber.py attack     pages that fight the caution
+    python3 tests/e2e_amber.py overlay    pages that draw over it, or slow the check down
 """
 import base64
 import json
@@ -374,6 +375,71 @@ def main(part):
             r.check('attack: even a hijacked page script cannot turn warnings off or start lookups', fake_messages)
             assert len(r.servers.seen(host=REGISTRY)) == before
 
+        if part == 'overlay':
+            def readable(p):
+                """The caution has its normal size, an opaque background, and text in another color."""
+                box = card_box(p)
+                if not box or box['width'] < 250 or not drawn(p):
+                    return False
+                return pixel(p, box['x'] + box['width'] // 2, box['y'] + 5) in ((0xff, 0xff, 0xff), (0x20, 0x22, 0x27))
+
+            def leave_works(p):
+                p.click('Leave this site')
+                wait_until(lambda: p.url().startswith('chrome://new'), timeout=3, what='"Leave this site" to work')
+
+            def fights(path, full):
+                def run():
+                    p = r.page('http://francescas-%s.com/%s' % (path, path))
+                    wait_until(lambda: has_caution(p) or p.url().startswith(CAUTION), what='caution')
+                    if full:
+                        wait_until(lambda: p.url().startswith(CAUTION), timeout=15, what='full-page caution')
+                        wait_text(p, TITLE)
+                    else:
+                        time.sleep(7)  # longer than the guard needs to take over
+                        assert not p.url().startswith(CAUTION), 'must not take over the page for this'
+                        assert readable(p), 'not readable: %r' % card_box(p)
+                    leave_works(p)
+                    p.close()
+                    return {'caution': 'full page' if full else 'readable on the page', 'Leave button': 'works'}
+                return run
+            r.check('overlay: a page that shrinks everything to 5% gets the full page', fights('zoom', full=True))
+            r.check('overlay: a page cannot repaint the caution', fights('paint', full=False))
+            r.check('overlay: the caution still works while a dialog is open, without overreacting', fights('dialog', full=False))
+            r.check('overlay: a page that switches off all clicks gets the full page', fights('inert', full=True))
+            r.check('overlay: a page that draws an old picture of itself on top gets the full page', fights('transition', full=True))
+            r.check('overlay: a page that rewrites itself completely gets the full page', fights('reopen', full=True))
+
+            def check_time(p):
+                world = [e['params']['context']['id'] for e in b.events('Runtime.executionContextCreated')
+                         if e.get('sessionId') == p.session and e['params']['context'].get('name') == 'LookTwice'][-1]
+                read = lambda: p.send('Runtime.evaluate', {'contextId': world, 'returnByValue': True,
+                                      'expression': "(l => l.runs ? l.ms / l.runs : 0)(globalThis[Symbol.for('looktwice')])"}, timeout=40)['result']['value']
+                return wait_until(read, timeout=45, what='page check to finish')
+
+            def slow_text():
+                out = {}
+                for name, url in [('hostile shop', 'http://francescas-slowtext.com/slowtext'), ('200,000 digits', 'http://article.test/digits')]:
+                    p = r.page(url)
+                    out[name] = round(check_time(p), 1)
+                    if 'slowtext' in url:
+                        wait_until(lambda: has_caution(p), what='caution')
+                    p.close()
+                assert max(out.values()) < 150, 'the page check took %r ms' % out
+                return {k + ' (ms)': v for k, v in out.items()}
+            r.check('slow text: no text can make the page check hang', slow_text)
+
+            def flood():
+                p = r.page('http://article.test/')
+                p.eval("(async () => { for (let i = 0; i < 400; i++) { history.replaceState({}, '', '/p' + i); if (i % 20 === 0) await new Promise((d) => setTimeout(d, 50)); } return 1 })()")
+                time.sleep(2)
+                world = [e['params']['context']['id'] for e in b.events('Runtime.executionContextCreated')
+                         if e.get('sessionId') == p.session and e['params']['context'].get('name') == 'LookTwice'][-1]
+                runs = p.send('Runtime.evaluate', {'contextId': world, 'returnByValue': True, 'expression': "globalThis[Symbol.for('looktwice')].runs"})['result']['value']
+                p.close()
+                assert runs <= 6, runs
+                return {'page changes': 400, 'checks run': runs}
+            r.check('flood: a page that changes its address all the time is not checked each time', flood)
+
         def privacy():
             external = sorted({u.split('?')[0] for u in r.extension_requests() if not u.startswith(EXT + '/')})
             registry = [u for u in external if urlsplit(u).hostname == REGISTRY]
@@ -460,7 +526,7 @@ def card_box(page):
 
 if __name__ == '__main__':
     failed = 0
-    for part in sys.argv[1:] or ('show', 'attack'):
+    for part in sys.argv[1:] or ('show', 'attack', 'overlay'):
         run = main(part)
         bad = sum(not x['ok'] for x in run.results)
         print('\n%d passed, %d failed' % (len(run.results) - bad, bad))
