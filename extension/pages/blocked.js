@@ -7,16 +7,6 @@ if (window.top !== window) {
   main();
 }
 
-function checkLinks(domain) {
-  const d = encodeURIComponent(domain);
-  return [
-    [`https://transparencyreport.google.com/safe-browsing/search?url=${d}`, t('checkSafeBrowsing')],
-    [`https://www.virustotal.com/gui/domain/${d}`, t('checkVirusTotal')],
-    [`https://www.scamadviser.com/check-website/${d}`, t('checkScamAdviser')],
-    ['https://www.bbb.org/scamtracker/lookupscam', t('checkBbb')],
-  ];
-}
-
 async function main() {
   localize();
   const token = new URLSearchParams(location.search).get('t') || '';
@@ -38,7 +28,12 @@ async function main() {
   );
   document.getElementById('why-entry').textContent = t('whyEntry', info.entry);
   const checks = document.getElementById('checks');
-  for (const [href, label] of checkLinks(info.entry)) checks.append(el('li', {}, [link(href, label)]));
+  for (const [href, label] of info.links) checks.append(el('li', {}, [link(href, label)]));
+
+  // LookTwice's own test address: there is no site behind it to open or check.
+  document.getElementById('test-note').hidden = !info.test;
+  document.getElementById('continue').hidden = info.test;
+  document.getElementById('why').hidden = info.test;
 
   const actions = document.getElementById('actions');
   const confirm = document.getElementById('confirm');

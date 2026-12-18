@@ -15,3 +15,7 @@ summary { cursor: pointer; font-weight: 600; width: fit-content; }
 .why p { overflow-wrap: anywhere; }
 .check-intro { margin-top: 8px; }
 .checks { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.lead + .lead { margin-top: 8px; }
+.amber .label { color: var(--amber); }
+.signs { padding-left: 18px; }
+.signs li { margin-top: 4px; overflow-wrap: anywhere; }

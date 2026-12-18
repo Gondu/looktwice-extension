@@ -1,26 +1,34 @@
 import { t, localize, el, link, send, formatDate, formatNumber, relativeTime, listStatusText } from './ui.js';
 import { PROJECT_URL } from '../lib/config.js';
 
+/** One row per site, with a button that sends `type` for that site. */
+function fill(id, sites, type, [added, action, label]) {
+  const rows = document.getElementById(id);
+  rows.replaceChildren(...sites.map(({ domain, addedAt }) => {
+    const button = el('button', { cls: 'outline', text: t(action), attrs: { 'aria-label': t(label, domain) } });
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      await send({ type, domain });
+      render();
+    });
+    return el('li', {}, [
+      el('div', {}, [el('div', { cls: 'domain', text: domain }), el('div', { cls: 'muted small', text: t(added, formatDate(addedAt)) })]),
+      button,
+    ]);
+  }));
+  rows.hidden = sites.length === 0;
+}
+
 async function render() {
   const res = await send({ type: 'settings:get' });
   if (!res) return;
 
-  const rows = document.getElementById('exceptions');
-  rows.replaceChildren();
-  for (const { domain, addedAt } of res.exceptions) {
-    const button = el('button', { cls: 'outline', text: t('blockAgain'), attrs: { 'aria-label': t('blockAgainLabel', domain) } });
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      await send({ type: 'settings:remove', domain });
-      render();
-    });
-    rows.append(el('li', {}, [
-      el('div', {}, [el('div', { cls: 'domain', text: domain }), el('div', { cls: 'muted small', text: t('exceptionsAdded', formatDate(addedAt)) })]),
-      button,
-    ]));
-  }
-  rows.hidden = res.exceptions.length === 0;
+  fill('exceptions', res.exceptions, 'settings:remove', ['exceptionsAdded', 'blockAgain', 'blockAgainLabel']);
   document.getElementById('exceptions-empty').hidden = res.exceptions.length > 0;
+  fill('cautions', res.cautions, 'settings:trust', ['cautionsAdded', 'stopWarnings', 'stopWarningsLabel']);
+  document.getElementById('cautions-section').hidden = res.cautions.length === 0;
+  fill('trusted', res.trusted, 'settings:untrust', ['trustedAdded', 'warnAgain', 'warnAgainLabel']);
+  document.getElementById('trusted-section').hidden = res.trusted.length === 0;
 
   const list = res.list;
   const source = document.getElementById('list-source');
@@ -35,6 +43,7 @@ async function render() {
 async function main() {
   localize();
   document.getElementById('privacy-link').append(link(`${PROJECT_URL}/blob/main/PRIVACY.md`, t('privacyLink')));
+  document.getElementById('test').addEventListener('click', () => send({ type: 'settings:test' }));
   const check = document.getElementById('check');
   const result = document.getElementById('check-result');
   check.addEventListener('click', async () => {
@@ -45,7 +54,12 @@ async function main() {
     check.disabled = false;
     render();
   });
-  await render();
+  try {
+    await render();
+  } finally {
+    // Shown only now, so nothing moves under the pointer while it loads.
+    document.getElementById('main').hidden = false;
+  }
 }
 
 main();

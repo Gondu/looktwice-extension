@@ -5,6 +5,13 @@ main { padding: 14px 16px 10px; }
 .site.red { background: var(--red-bg); }
 .state { font-weight: 600; font-size: 16px; }
 .site.red .state { color: var(--red); }
+.site.amber { background: var(--amber-bg); }
+.site.amber .state { color: var(--amber); }
+.signs { margin-top: 8px; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.signs li { margin-top: 3px; }
+.age { margin: 0 0 12px; }
+.age button { padding: 5px 10px; }
+.age p { margin-top: 4px; }
 .host { font-size: 13px; overflow-wrap: anywhere; }
 .detail { margin-top: 6px; font-size: 13px; }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
