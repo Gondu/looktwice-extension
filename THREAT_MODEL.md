@@ -1,6 +1,6 @@
 # Threat model
 
-Version 0.4.0 (milestone 4: false alarms and accessibility). Updated with each milestone.
+For version 1.0.0. The proof for each rule is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## What we protect
 
@@ -20,11 +20,11 @@ Assume every page is hostile.
 | What it might try | What stops it | What's left |
 |---|---|---|
 | Load before the warning | Chrome's blocking rules redirect the page before any request is sent. Rules are stored by Chrome and survive restarts. Tabs that were already open are checked when LookTwice starts and after every new list (tested) | Chrome may open a connection early while you type an address (preloading). No page is loaded. Turning off "Preload pages" in Chrome stops it |
-| Dodge the list with subdomains, capitals, a trailing dot, https, links, new tabs, or frames | All tested: each is caught | — |
+| Dodge the list with subdomains, odd characters, a very long address, capitals, a trailing dot, https, links, new tabs, or frames | All tested: each is caught | — |
 | Serve itself from its own offline cache, which Chrome's rules don't see | When a shop or payment page is checked, it's also checked against the scam list, and sent to the red warning (tested) | The page is visible for a moment first. A cached page that doesn't look like a shop isn't caught |
 | Open or embed LookTwice's pages, or fake its warning page | The warning page has a random address that changes every session. Other pages aren't web-accessible. The page refuses frames and needs a token (tested) | A site can draw its own fake "warning" in its own page. That can't change LookTwice's settings |
 | Send messages to LookTwice | Web pages can't (`externally_connectable` is empty). Messages from LookTwice's own scripts are checked for sender and shape | — |
-| Read LookTwice's storage (the sites you chose to open) | Locked to LookTwice's own pages (tested) | — |
+| Find out which listed sites you chose to open | The storage is locked to LookTwice's own pages. A listed site you chose still doesn't load inside other sites' frames, so a page can't find out by trying (tested) | — |
 | Inject HTML or script through its address or title | Text is set with `textContent` only; Trusted Types blocks HTML writing (tested) | — |
 | Avoid the amber caution: prices as images, invented contact details, a neutral address, or a design made to score under 5 points | Signs of several kinds, so one trick isn't enough | LookTwice's rules are public, and a careful scammer can design around them. Amber catches the common, careless fakes. "No known problems found" never means "safe" |
 | Hide, cover, fade or delete the caution | It's drawn in Chrome's top layer, in a closed shadow root, with styles the page can't override. Chrome reports whether it's really visible. It must also keep its size and be what a click would hit. After three failed attempts, LookTwice shows a full page instead (tested with pages that delete, cover, hide, fade, shrink or recolor it, or draw a picture over it) | A page can cover it for a few seconds before the full page appears |
@@ -34,7 +34,7 @@ Assume every page is hostile.
 | Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters, every search pattern has a length limit, and there are at most 20 re-checks per page (tested with text made to be slow) | — |
 | Use the caution to learn about you | The page can't read it. LookTwice answers only about the page that asks | — |
 | Hide the small reminder on a later page | Same card as the caution | There's no full-page fallback for the small reminder. At checkout the full caution comes back |
-| Detect that LookTwice is installed | — | A flagged site can see that something was added to its page. No other site can tell |
+| Detect that LookTwice is installed | — | A flagged site can see that something was added to its page. Any site can also try to load an address from the public list in a frame and notice that it's blocked. That shows a blocker is at work, as with ad blockers, but not which one, and nothing about you |
 | Exploit a bug in Chrome's renderer | Chrome's sandbox; LookTwice's checks use only data that Chrome's browser process reports | A full Chrome exploit is out of scope |
 
 ### A poisoned or broken scam list
@@ -48,7 +48,8 @@ The list comes from HaGeZi's GitHub repository, or a mirror if GitHub is down.
 | A truncated, wrong or garbled file (an error page, another format) | Title, version, date and line-count checks; at most 1% bad lines; strict hostname check (tested) | — |
 | An entry that blocks a whole platform (myshopify.com, github.io, co.uk) | A built-in never-block set drops such entries. Single shops on a platform can still be listed | The set is curated by hand. None of Chrome's 10,000 most visited addresses was on the list when compared; further down a few honest sites were ([numbers](docs/FALSE_ALARMS.md)) |
 | A rollback to an old list | Only newer versions are installed (tested) | — |
-| Mass removal or mass addition | A change of more than 40% in size is held until it's still there 48 hours later (tested) | A careful attacker with control of the list could add a few legitimate sites. They would get a red warning, which you can override with "Continue anyway" |
+| A version far in the future, so that every real update looks old | A version or date more than 24 hours ahead is rejected (tested) | — |
+| Mass removal or mass addition | If more than 20% of the entries are added or removed at once, the change is held until it's still there 48 hours later (tested). The real list changed by 0.4% in a day and 5.4% in a week | Someone who controls the list can stay under 20%, or keep a bigger change up for two days. They could then flag honest sites outside the never-block set, or remove scam sites. "Continue anyway" still opens a flagged site. The list isn't signed, so LookTwice can't tell HaGeZi from someone who took over the account |
 | A rejected download, then a mirror tried as a fallback | Fallback happens only when a host is unreachable, never after a failed check (tested) | — |
 | A mirror is compromised | Same checks apply. Mirrors are used only when GitHub is down | Each mirror is trusted to the same degree as GitHub |
 | The list stops updating | LookTwice keeps the last good list, and opens one notice tab after 30 days without a new version or without contact | — |
@@ -99,6 +100,14 @@ Other extensions can't message LookTwice or open its pages. An extension
 with broad permissions can still change any page you see, including warning
 pages drawn inside a site. That's true of Chrome in general.
 
+### Someone who uses your computer after you
+
+- The settings show the listed sites you chose to open and the shops you trust.
+  **Block again** and **Warn again** remove them.
+- Nothing from Incognito windows is saved. A test visits a flagged shop there,
+  closes the window and searches all of LookTwice's files on disk.
+- Chrome's own history isn't LookTwice's to control.
+
 ### Wrong cautions on honest shops
 
 An unfair caution harms a real shop and teaches you to ignore warnings.
@@ -115,7 +124,7 @@ An unfair caution harms a real shop and teaches you to ignore warnings.
   address could be flagged there until then.
 - A brand whose name is an everyday word or a person's name counts only if the
   page uses exactly that name. Before that rule, a real shop was flagged.
-- Measured on 2,541 real websites: [docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md).
+- Measured on 2,633 real websites: [docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md).
 
 ### A dishonest registry answer
 
@@ -123,8 +132,13 @@ A registry's answer is read only for one date, for the domain that was asked
 about. A future or impossible date is ignored. A young age supports other signs
 but can't cause a caution by itself, and an old age never removes one.
 
-## Known limits (milestone 4)
+## Known limits
 
+- Fake login pages (a copy of your bank, PayPal or your email) get no amber
+  caution. The brand list holds shop brands, and the check only looks at shops and
+  payment pages. The scam list is mostly about fake shops. Chrome's Safe Browsing
+  is the main protection there, so keep it on.
+- A missing returns policy isn't one of the signs.
 - The amber caution understands mostly English pages. Some signs work in other
   European languages, others don't.
 - A careful fake (normal prices, a phone number, a company name) on an address

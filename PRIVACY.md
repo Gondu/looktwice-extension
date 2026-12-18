@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 17 December 2026 (version 0.4.0)
+Last updated: 18 December 2026 (version 1.0.0)
 
 LookTwice checks websites on your computer. It doesn't collect, send or sell
 anything about you or your browsing.
@@ -18,6 +18,10 @@ order:
 - `https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/fake-onlydomains.txt`
 - `https://codeberg.org/hagezi/mirror2/raw/branch/main/dns-blocklists/wildcard/fake-onlydomains.txt`
 - `https://gitlab.com/hagezi/mirror/-/raw/main/dns-blocklists/wildcard/fake-onlydomains.txt`
+
+If none of them answers, for example because you're offline, it tries again after
+5 minutes, 30 minutes, 2 hours and then every 6 hours until one does. The
+**Check now** button in the settings asks right away.
 
 Everyone gets the same file, so the request says nothing about which sites you
 visit. Like any download, the host can see your IP address, the time, and that
@@ -45,7 +49,7 @@ them on its own.
 ## What LookTwice reads on web pages
 
 A small script looks at each page after it has loaded, on your computer. If the
-page isn't a shop or a payment page, it stops there. On a shop, it passes a
+page isn't a shop or a payment page, it stops there. On those, it passes a
 short summary to LookTwice's own background process: the shop's name for
 itself, how many prices are marked down, and yes/no answers such as "shows a
 phone number". It never reads form fields, such as your name, password or card
@@ -73,9 +77,18 @@ Kept in memory only, and gone when you close Chrome:
 - **The address of a page that hid the caution**, so you can go back to it.
 - **A marker that LookTwice has finished starting up.**
 
-Anything from Incognito windows is forgotten when you close the last one.
-
 LookTwice doesn't store your browsing history.
+
+## Incognito windows
+
+LookTwice works in Incognito windows only if you allow it in Chrome. Then nothing
+that happens there is saved to disk, and your normal windows don't get to know it:
+
+- Flagged shops, and shops you trust in the settings there, are kept in memory,
+  apart from your normal windows. They're forgotten when you close the last
+  Incognito window.
+- **Continue anyway** counts only for that tab.
+- Sites you chose to open or trust in normal windows also count in Incognito.
 
 ## How this is enforced
 
@@ -87,7 +100,7 @@ LookTwice doesn't store your browsing history.
   LookTwice makes in a full test run. It fails if any goes to an unexpected
   address, or if a registry is asked without a click.
 - The same test looks through everything stored on disk. It fails if a visited
-  shop is in it.
+  shop is in it. Another test does the same for Incognito windows.
 - Another test checks the list request's headers. It fails if the request
   carries cookies, a referrer or an origin.
 
