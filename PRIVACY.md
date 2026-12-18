@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 17 December 2026 (version 0.2.0)
+Last updated: 17 December 2026 (version 0.3.0)
 
 LookTwice checks websites on your computer. It doesn't collect, send or sell
 anything about you or your browsing.
@@ -71,6 +71,7 @@ Kept in memory only, and gone when you close Chrome:
   what makes the reminder appear on the shop's other pages.
 - **Domain ages you looked up**, so the registry is asked only once.
 - **The address of a page that hid the caution**, so you can go back to it.
+- **A marker that LookTwice has finished starting up.**
 
 Anything from Incognito windows is forgotten when you close the last one.
 

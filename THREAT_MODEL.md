@@ -1,6 +1,6 @@
 # Threat model
 
-Version 0.2.0 (milestone 2: red warning and amber caution). Updated with each milestone.
+Version 0.3.0 (milestone 3: reliability and more attacks). Updated with each milestone.
 
 ## What we protect
 
@@ -19,7 +19,7 @@ Assume every page is hostile.
 
 | What it might try | What stops it | What's left |
 |---|---|---|
-| Load before the warning | Chrome's blocking rules redirect the page before any request is sent. Rules are stored by Chrome and survive restarts. Tabs that were already open are checked when Chrome starts and when the first list arrives | Chrome may open a connection early while you type an address (preloading). No page is loaded. Turning off "Preload pages" in Chrome stops it |
+| Load before the warning | Chrome's blocking rules redirect the page before any request is sent. Rules are stored by Chrome and survive restarts. Tabs that were already open are checked when LookTwice starts and after every new list (tested) | Chrome may open a connection early while you type an address (preloading). No page is loaded. Turning off "Preload pages" in Chrome stops it |
 | Dodge the list with subdomains, capitals, a trailing dot, https, links, new tabs, or frames | All tested: each is caught | — |
 | Serve itself from its own offline cache, which Chrome's rules don't see | When a shop or payment page is checked, it's also checked against the scam list, and sent to the red warning (tested) | The page is visible for a moment first. A cached page that doesn't look like a shop isn't caught |
 | Open or embed LookTwice's pages, or fake its warning page | The warning page has a random address that changes every session. Other pages aren't web-accessible. The page refuses frames and needs a token (tested) | A site can draw its own fake "warning" in its own page. That can't change LookTwice's settings |
@@ -27,11 +27,11 @@ Assume every page is hostile.
 | Read LookTwice's storage (the sites you chose to open) | Locked to LookTwice's own pages (tested) | — |
 | Inject HTML or script through its address or title | Text is set with `textContent` only; Trusted Types blocks HTML writing (tested) | — |
 | Avoid the amber caution: prices as images, invented contact details, a neutral address, or a design made to score under 5 points | Signs of several kinds, so one trick isn't enough | LookTwice's rules are public, and a careful scammer can design around them. Amber catches the common, careless fakes. "No known problems found" never means "safe" |
-| Hide, cover, fade or delete the caution | It's drawn in Chrome's top layer, in a closed shadow root, with styles the page can't override. Chrome reports whether it's really visible. After three failed attempts to keep it visible, LookTwice shows a full page instead (tested with pages that delete, cover, hide and fade it) | A page can cover it for a few seconds before the full page appears |
-| Press the caution's buttons, or stop you from pressing them | Only real clicks count. LookTwice listens before any page script runs (tested) | — |
+| Hide, cover, fade or delete the caution | It's drawn in Chrome's top layer, in a closed shadow root, with styles the page can't override. Chrome reports whether it's really visible. It must also keep its size and be what a click would hit. After three failed attempts, LookTwice shows a full page instead (tested with pages that delete, cover, hide, fade, shrink or recolor it, or draw a picture over it) | A page can cover it for a few seconds before the full page appears |
+| Press the caution's buttons, or stop you from pressing them | Only real clicks count. LookTwice listens before any page script runs. If a page switches off clicks or wipes LookTwice's listeners, the full page takes over (tested) | — |
 | Feed LookTwice false information about the page | The address always comes from Chrome, never from the page. The page's summary is checked for exact shape and size. The worst result is a wrong caution on the attacker's own site | — |
 | Break the check with page elements named after browser functions | Functions are taken from the browser's originals, not from the page (tested) | — |
-| Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters; at most 20 re-checks per page | — |
+| Slow your computer down with a huge page or endless page changes | Text is read up to 150,000 characters, every search pattern has a length limit, and there are at most 20 re-checks per page (tested with text made to be slow) | — |
 | Use the caution to learn about you | The page can't read it. LookTwice answers only about the page that asks | — |
 | Hide the small reminder on a later page | Same card as the caution | There's no full-page fallback for the small reminder. At checkout the full caution comes back |
 | Detect that LookTwice is installed | — | A flagged site can see that something was added to its page. No other site can tell |
@@ -44,7 +44,7 @@ The list comes from HaGeZi's GitHub repository, or a mirror if GitHub is down.
 | What could happen | What stops it | What's left |
 |---|---|---|
 | Code hidden in the list | The list is only ever read as domain names. Nothing in it runs or reaches a page as HTML | — |
-| A huge or endless download | Stopped at 5 MB, counted after decompression (tested). Downloads give up after 30 seconds | — |
+| A huge or endless download | Stopped at 5 MB, counted after decompression (tested). Each host gets 20 seconds (tested with hosts that hang before and during the download) | — |
 | A truncated, wrong or garbled file (an error page, another format) | Title, version, date and line-count checks; at most 1% bad lines; strict hostname check (tested) | — |
 | An entry that blocks a whole platform (myshopify.com, github.io, co.uk) | A built-in never-block set drops such entries. Single shops on a platform can still be listed | The set is curated by hand; milestone 4 tests 1,000+ popular sites |
 | A rollback to an old list | Only newer versions are installed (tested) | — |
@@ -121,7 +121,7 @@ A registry's answer is read only for one date, for the domain that was asked
 about. A future or impossible date is ignored. A young age supports other signs
 but can't cause a caution by itself, and an old age never removes one.
 
-## Known limits (milestone 2)
+## Known limits (milestone 3)
 
 - The amber caution understands mostly English pages. Some signs work in other
   European languages, others don't.
@@ -132,5 +132,12 @@ but can't cause a caution by itself, and an old age never removes one.
   sites in frames are blocked.
 - A tab restored at startup may show a listed site for a moment before the
   startup check sends it to the warning page.
-- Restarting Chrome and updating the extension are covered by design, but the
-  automated tests don't restart Chrome yet. Milestone 3 adds that.
+- After LookTwice is updated or switched on again, pages that are already open
+  are checked against the scam list, but not for the amber caution until they
+  load again.
+- If stored data is lost, the sites you chose to continue on and the shops you
+  trust are lost too. LookTwice then warns again, which is the safe side.
+- Crashes are tested by killing Chrome. A power cut that damages Chrome's own
+  files isn't tested.
+- The domain-age lookup is tested against a local stand-in, not yet against
+  the real registries.
