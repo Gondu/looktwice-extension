@@ -171,6 +171,9 @@ def main():
             out = {}
             for name in ('red warning', 'red warning, confirm', 'full-page caution', 'settings', 'notice', 'caution', 'red reminder'):
                 s = screens[name]
+                if s.card:  # a scrollbar that takes up space, as on Windows and Linux
+                    s.page.eval('''(() => { const css = new CSSStyleSheet(); css.replaceSync('html::-webkit-scrollbar { width: 17px } body { min-height: 3000px }');
+                        document.adoptedStyleSheets = [css]; })()''')
                 s.page.send('Emulation.setDeviceMetricsOverride', {'width': 320, 'height': 640, 'deviceScaleFactor': 1, 'mobile': False})
                 time.sleep(0.2)
                 boxes = [(n, s.box(n)) for n in s.nodes()]

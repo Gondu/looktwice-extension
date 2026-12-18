@@ -15,6 +15,7 @@ False alarms, measured on real websites, and accessibility.
   and links are at least 24 pixels high. Buttons keep a border in high-contrast
   mode. Screen readers are told the caution is in English, also on foreign pages.
 - Fixed: "Open the site anyway" can be pressed again after opening failed.
+- Fixed: in a very narrow window with a scrollbar, the caution's left edge was cut off.
 - The domain-age lookup was tried on real registries: 18 of 19 gave a date.
 
 Permissions and privacy: unchanged.

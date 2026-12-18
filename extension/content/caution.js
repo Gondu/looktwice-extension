@@ -13,7 +13,7 @@
   const { t, el, send } = lt;
 
   const CSS = `
-    .card { width: min(360px, calc(100vw - 24px)); padding: 14px; }
+    .card { width: 360px; padding: 14px; }
     .label { font-size: 13px; }
     h2 { font-size: 17px; line-height: 1.3; font-weight: 650; }
     .lead { margin-top: 6px; overflow-wrap: anywhere; }

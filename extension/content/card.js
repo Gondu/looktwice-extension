@@ -12,10 +12,11 @@
   const CSS = `
     :host { all: initial !important; position: fixed !important; inset: 12px 12px auto auto !important;
       z-index: 2147483647 !important; display: block !important; max-height: calc(100vh - 24px) !important;
+      max-width: min(380px, calc(100% - 24px)) !important; /* of the space beside the scrollbar, unlike vw */
       overflow: auto !important; border-radius: 10px !important;
       box-shadow: 0 4px 18px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.06) !important; }
     * { box-sizing: border-box; }
-    .card { width: max-content; max-width: min(380px, calc(100vw - 24px)); padding: 10px 10px 10px 14px;
+    .card { width: max-content; max-width: 100%; padding: 10px 10px 10px 14px;
       border-left: 4px solid; font: 14px/1.45 system-ui, sans-serif; text-align: left; }
     .row { display: flex; align-items: flex-start; gap: 10px; }
     .grow { flex: 1; }
