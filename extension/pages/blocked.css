@@ -10,11 +10,12 @@ h1 { font-size: 28px; line-height: 1.25; margin: 4px 0 12px; }
 .confirm .actions { margin-top: 12px; }
 .error { margin-top: 16px; color: var(--red); }
 details { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
-summary { cursor: pointer; font-weight: 600; width: fit-content; }
+summary { cursor: pointer; font-weight: 600; width: fit-content; padding: 4px 0; }
 .why { margin-top: 12px; display: grid; gap: 8px; }
 .why p { overflow-wrap: anywhere; }
 .check-intro { margin-top: 8px; }
-.checks { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.checks { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 18px; }
+.checks a, #project a { display: inline-block; padding: 4px 0; }
 .lead + .lead { margin-top: 8px; }
 .amber .label { color: var(--amber); }
 .signs { padding-left: 18px; }

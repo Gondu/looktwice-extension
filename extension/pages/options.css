@@ -10,4 +10,5 @@ h2 + .small { margin: -6px 0 10px; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0 0 8px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+#list-source a, #privacy-link a { display: inline-block; padding: 5px 0; }
 .row-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }

@@ -416,11 +416,11 @@ def main():
             return {'check_links': 4, 'focus_on_load': focused}
         r.check('red page: reasons and check links are behind "Why", links open only on click, focus starts on Leave', warning_details)
 
-        def trusted_types():
+        def html_policy():
             res = tab.eval("(() => { try { document.body.innerHTML = '<b>x</b>'; return 'allowed'; } catch (e) { return e.name; } })()")
             assert res == 'TypeError', res
             return {'innerHTML_on_warning_page': 'blocked by Trusted Types'}
-        r.check('security: Chrome enforces Trusted Types on the warning page', trusted_types)
+        r.check('security: Chrome enforces Trusted Types on the warning page', html_policy)
 
         # ---- continue anyway, then reminders on every page ----------------------------
         def continue_anyway():

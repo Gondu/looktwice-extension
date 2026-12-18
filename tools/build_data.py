@@ -52,11 +52,16 @@ NOT_A_BRAND_SITE = {
     'etsy.com', 'shopify.com', 'myshopify.com', 'wix.com', 'wixsite.com', 'squarespace.com', 'blogspot.com',
     'wordpress.com', 'tumblr.com', 'github.io', 'medium.com', 'vk.com', 'weibo.com', 'tmall.com', 'taobao.com',
     'jd.com', 'apple.com', 'archive.org', 'bit.ly', 'sites.google.com', 'business.site', 'about.me',
+    # More sites that host other people's pages, or that only mention a brand.
+    'tilda.ws', 'thebase.in', 'free.fr', 'artstation.com', 'pixieset.com', 'github.com', 'wikidata.org', 'washington.edu',
 }
 # Corporate words dropped from brand names ("Gap Inc." -> "Gap").
-CORPORATE = re.compile(r"\b(inc|incorporated|corp|corporation|co|company|ltd|limited|llc|plc|group|holdings?|"
+CORPORATE = re.compile(r"(?<![\w-])(inc|incorporated|corp|corporation|co|company|ltd|limited|llc|plc|group|holdings?|"
                        r"s\.?a|ag|gmbh|se|nv|bv|spa|s\.?p\.?a|ab|asa|oyj|kk|brands?|international|intl|"
-                       r"retail|stores?|usa|us|uk)\b\.?", re.I)
+                       r"retail|stores?|usa|us|uk)\b(?!-)\.?", re.I)  # but not the "Co" in "Co-op"
+# Brands that are also common surnames (US Census, 1,000 most frequent). Honest shops
+# often carry their owner's name, so these count like everyday words.
+SURNAMES = {'blackwell', 'castro', 'evans', 'fischer', 'hobbs', 'mueller', 'oneill', 'thompson', 'velez', 'wilson'}
 MIN_TOKEN = 3
 # Less-visited brands are rarely copied, and their names collide with honest small shops.
 MAX_BRAND_RANK = 100000
@@ -180,9 +185,16 @@ def name_tokens(name):
 
 
 def display_name(name):
-    text = CORPORATE.sub(' ', name)
+    text = CORPORATE.sub(' ', re.sub(r'\s*\(.*?\)', '', name))
     text = re.sub(r'\s+', ' ', re.sub(r'[,.]\s*$', '', text)).strip(' ,.')
     return text or name
+
+
+def related(name, label):
+    """True if a brand's name and its website's name have a piece in common."""
+    name = m.fold(name)
+    size = min(4, len(name), len(label))
+    return size > 0 and (name[:3] == label[:3] or any(label[i:i + size] in name for i in range(len(label) - size + 1)))
 
 
 def load_dictionary():
@@ -194,7 +206,10 @@ def load_dictionary():
             break
     if not words:
         sys.exit('A word list (/usr/share/dict/words) is needed to mark common-word brands.')
-    return words
+    if os.path.exists('/usr/share/dict/propernames'):  # first names
+        with open('/usr/share/dict/propernames', encoding='utf-8', errors='ignore') as f:
+            words |= {w.strip().lower() for w in f if len(w.strip()) > 3} - {'starbuck', 'philip'}
+    return words | SURNAMES
 
 
 def read_extra():
@@ -225,14 +240,15 @@ def build_brands(psl, rows, extra, rank, dictionary):
         key = r['item']
         e = by_key.setdefault(key, {'name': display_name(r['label']), 'domains': set(), 'tokens': set()})
         e['domains'].add(reg)
-        e['tokens'] |= name_tokens(r['label'])
+        if m.fold(display_name(r['label'])):  # there is a product named just "+"
+            e['tokens'] |= name_tokens(r['label'])
     for name, domains, tokens in extra:
         key = 'extra:' + name
         e = by_key.setdefault(key, {'name': name, 'domains': set(), 'tokens': set()})
         e['domains'] |= {psl.registrable(d) for d in domains}
         e['tokens'] |= set(tokens) | name_tokens(name)
 
-    brands = []
+    brands, makers = [], {}
     for e in by_key.values():
         tokens = set()
         for t in e['tokens']:
@@ -245,10 +261,19 @@ def build_brands(psl, rows, extra, rank, dictionary):
             if s:
                 lab = m.fold(s[0][-1])
                 if len(lab) >= 4 and lab not in m.BAIT_WORDS and not lab.isdigit():
-                    tokens.add(lab)
+                    if related(e['name'], lab):
+                        tokens.add(lab)
+                    else:  # a product on its maker's website: "Roomba" on irobot.com
+                        makers.setdefault(lab, set()).add(d)
         if not tokens or not e['domains']:
             continue
         brands.append({'name': e['name'], 'domains': sorted(e['domains']), 'tokens': sorted(tokens)})
+
+    # The makers themselves, unless they are a brand of their own already.
+    known = {t for b in brands for t in b['tokens']}
+    for lab, domains in makers.items():
+        if lab not in known:
+            brands.append({'name': lab.capitalize(), 'domains': sorted(domains), 'tokens': [lab]})
 
     # Merge brands that share a display name and a token.
     merged = {}

@@ -51,13 +51,14 @@ async function main() {
     actions.hidden = false;
     document.getElementById('leave').focus();
   });
-  document.getElementById('continue-yes').addEventListener('click', async (event) => {
-    event.currentTarget.disabled = true;
+  const yes = document.getElementById('continue-yes');
+  yes.addEventListener('click', async () => {
+    yes.disabled = true;
     const res = await send({ type: 'blocked:continue', ...request });
     if (!res || !res.ok) {
       error.textContent = t('continueFailed');
       error.hidden = false;
-      event.currentTarget.disabled = false;
+      yes.disabled = false;
     }
   });
 

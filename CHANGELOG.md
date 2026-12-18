@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0 (milestone 4, unreleased)
+
+False alarms, measured on real websites, and accessibility.
+
+- Measured on 2,541 real websites. Results, bad ones included:
+  [docs/FALSE_ALARMS.md](docs/FALSE_ALARMS.md).
+- Fixed: an honest shop was flagged because its name contains an everyday word
+  that is also a brand. Such a brand, and one that is also a person's name, now
+  counts only if the page uses exactly that name.
+- Fixed: the caution could name a product instead of its maker, or show a brand's
+  name with a piece missing.
+- Accessibility: the caution is the first thing the Tab key reaches. All buttons
+  and links are at least 24 pixels high. Buttons keep a border in high-contrast
+  mode. Screen readers are told the caution is in English, also on foreign pages.
+- Fixed: "Open the site anyway" can be pressed again after opening failed.
+- Fixed: in a very narrow window with a scrollbar, the caution's left edge was cut off.
+- The domain-age lookup was tried on real registries: 18 of 19 gave a date.
+
+Permissions and privacy: unchanged.
+
 ## 0.3.0 (milestone 3, unreleased)
 
 Reliability, and more attacks on the amber caution.

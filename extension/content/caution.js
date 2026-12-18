@@ -13,17 +13,18 @@
   const { t, el, send } = lt;
 
   const CSS = `
-    .card { width: min(360px, calc(100vw - 24px)); padding: 14px; }
+    .card { width: 360px; padding: 14px; }
     .label { font-size: 13px; }
     h2 { font-size: 17px; line-height: 1.3; font-weight: 650; }
     .lead { margin-top: 6px; overflow-wrap: anywhere; }
     .actions { margin-top: 12px; align-items: center; }
     .solid { font-weight: 600; padding: 8px 14px; border-radius: 8px; }
     details { margin-top: 12px; padding-top: 10px; }
-    summary { font-weight: 600; border-radius: 6px; }
+    summary { font-weight: 600; border-radius: 6px; padding: 3px 0; }
     ul { margin: 8px 0 0 18px; overflow-wrap: anywhere; }
     li { margin-top: 4px; }
-    .links { list-style: none; margin-left: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+    .links { list-style: none; margin-left: 0; display: flex; flex-wrap: wrap; gap: 0 14px; }
+    .links a { display: inline-block; padding: 3px 0; }
     .soft { font-size: 13px; margin-top: 8px; }
     .age { margin-top: 10px; }
     .outline { padding: 5px 10px; border-radius: 8px; }`;

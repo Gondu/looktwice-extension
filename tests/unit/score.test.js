@@ -43,6 +43,30 @@ test('score: everyday-word brands need the page to claim the brand too', () => {
   eq(r.amber, true);
 });
 
+test('score: an honest shop whose name contains an everyday-word brand stays quiet', () => {
+  const bare = { phone: false, street: false, company: false, deadSocial: 2 };
+  for (const [host, name] of [['winter-coach.com', 'Winter Coach'], ['coachandstone.com', 'Coach & Stone'], ['thecoach.com', 'The Coach'],
+    ['cacoach.com', 'CA Coach'], ['evans-best-gifts.com', 'Evans Best Gifts'], ['wilsonmarket.com', "Wilson's Market"]]) {
+    const r = score(host, { ...bare, claims: [name] });
+    eq([ids(r).filter((id) => /[bB]rand/.test(id)), r.amber], [[], false], host);
+  }
+});
+
+test('score: copies of everyday-word brands are still noticed', () => {
+  const sale = { deep: 12, discounts: 12 };
+  for (const [brand, host, name] of [['Coach', 'coach-outlet.com', 'Coach Outlet'], ['Coach', 'coachoutletonline.com', 'COACHOUTLET'],
+    ['Coach', 'coachuk.com', 'Coach UK'], ['Coach', 'coachsale.shop', 'Coach Official Store'], ['Stanley', 'stanley-sale.com', 'Stanley Store']]) {
+    const r = score(host, { ...sale, claims: [name] });
+    eq([r.signs[0].brand?.split(' ')[0], r.amber], [brand, true], host);
+  }
+});
+
+test('score: the caution names the maker, not one of its products', () => {
+  for (const [host, name] of [['mizuno-outlet.com', 'Mizuno'], ['coop-food-sale.com', 'Co-op Food']]) {
+    eq(score(host, { claims: [name] }).signs[0].brand, name, host);
+  }
+});
+
 test('score: a one-letter typo counts only if the page claims the brand', () => {
   eq(ids(score('frrancescas.com')), []);
   eq(score('frrancescas.com', { claims: ["Francesca's"] }).amber, true);
