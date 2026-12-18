@@ -84,7 +84,7 @@ def main(part):
             'francescas.com': '1999-05-14T04:00:00Z',
         }
         b = r.browser = r.launch(extra_hosts=['*francescas*.com', 'nordstromrack.com', REGISTRY])
-        # In the 'show' part no list knows francescasonlinesale.com, the fake shop this project started with.
+        # In the 'show' part no list knows francescasonlinesale.com.
         listed = LISTED if part == 'attack' else LISTED[1:]
         r.set_list(0, make_list(time.time() - 3600, FILLER + listed), etag='"v1"')
         tab = r.page()

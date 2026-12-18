@@ -106,9 +106,8 @@ An unfair caution harms a real shop and teaches you to ignore warnings.
 - One sign is never enough, and an address alone never causes a caution.
 - Chrome's 10,000 most visited sites and the official sites of about 3,000
   brands are never flagged.
-- Popularity isn't proof of honesty. The fake shop this project started with,
-  francescasonlinesale.com, was in Chrome's top million sites, probably
-  because of ads. So only the top 100,000 are exempt from the brand signs.
+- Popularity isn't proof of honesty. A fake shop, francescasonlinesale.com,
+  was in Chrome's top million sites, probably because of ads. So only the top 100,000 are exempt from the brand signs.
   Between there and the top million, a site whose address resembles a brand
   needs 8 points instead of 5.
 - The brand, popularity and ending lists are a snapshot from December 2026.
