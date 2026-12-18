@@ -14,19 +14,34 @@ import { splitHost, brandInAddress, lookalike, segment, fold, CHEAP_TLDS } from 
 export const AMBER = Object.freeze({ points: 5, popularPoints: 8, groups: 2 });
 const DAY = 24 * 60 * 60 * 1000;
 
-// sign id -> [points, group, is it a sign of deception?]
+// sign id -> [points, group, is it a sign of deception?], and why that many.
+// 3 is for what an honest shop has hardly any reason to do, 2 for what some
+// honest shops do, 1 for what many do. So no sign reaches 5 alone, and a sign
+// that isn't deception can only back up another one.
 export const SIGNS = Object.freeze({
+  // Honest shops rarely sell under someone else's brand plus "sale" or "outlet".
   brandAddress: [3, 'address', true],
+  // Weaker when the brand is also a word or a name: "coach", "gap", "philip".
   commonBrandAddress: [2, 'address', true],
+  // One letter away from a brand's address is seldom a coincidence.
   lookalike: [3, 'address', true],
+  // Cheap endings such as .shop are popular with scam shops, and with honest new ones.
   cheapEnding: [1, 'address', false],
+  // A page calling itself by a brand's name may also be a reseller or a fan.
   claimsBrand: [2, 'identity', true],
+  // Crypto, wire transfer or gift cards only: the money can't be called back.
   riskyPayment: [3, 'payment', true],
+  // 60% off nearly everything is typical of fakes, but real clearances exist.
   deepDiscounts: [2, 'offer', true],
+  // So do real closing sales.
   closingSale: [2, 'offer', true],
+  // Contact details may simply be on another page.
   missingSome: [1, 'business', false],
+  // Nothing at all to reach the shop by is less usual.
   missingAll: [2, 'business', false],
+  // Copied templates leave social media links empty, but so do careless shops.
   deadSocial: [1, 'social', false],
+  // Fake shops often live only days or weeks, but every honest shop was new once.
   ageMonth: [3, 'age', false],
   ageHalfYear: [2, 'age', false],
 });
@@ -104,6 +119,11 @@ function claimedTokens(claims, byToken) {
   return found;
 }
 
+/** What the address alone says about a brand: one sign, or none. */
+export function addressSigns(host) {
+  return scorePage(host, { claims: [], cut: true }).signs.filter(({ id }) => id === 'brandAddress' || id === 'lookalike');
+}
+
 /**
  * Scores a page. `features` is the checked message from the page script and
  * `registeredAt` the domain's registration time, if the user asked for it.
@@ -145,8 +165,10 @@ export function scorePage(host, features, { registeredAt = 0, now = Date.now() }
     // A brand's name on "brand.de" or "brand.net" is usually the brand's own
     // site or a namesake, so there the claim alone says nothing.
     const namesake = claimed.has(fold(own)) && !CHEAP_TLDS.has(ending);
+    // "My shop | Gumroad" at myshop.gumroad.com names its platform, not itself.
     const claim = named && claims(named.row) ? named.row
-      : [...claimed].filter((token) => !isCommon(token, byToken)).map((token) => byToken.get(token)[0])[0];
+      : [...claimed].filter((token) => !isCommon(token, byToken)).map((token) => byToken.get(token)[0])
+        .find((row) => !row.sites.includes(address.suffix));
     if (claim && !namesake) add('claimsBrand', about(claim));
     if (CHEAP_TLDS.has(ending)) add('cheapEnding', { ending });
   }

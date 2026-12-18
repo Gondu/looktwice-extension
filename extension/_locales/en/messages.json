@@ -72,6 +72,14 @@
       }
     }
   },
+  "whyUpdated": {
+    "message": "List updated $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
   "aboutList": {
     "message": "About this list"
   },

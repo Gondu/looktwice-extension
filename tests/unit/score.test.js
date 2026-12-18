@@ -1,5 +1,6 @@
 import { test, eq, ok } from './harness.js';
-import { scorePage, isWellKnown } from '/extension/lib/score.js';
+import { scorePage, addressSigns, isWellKnown, AMBER, SIGNS } from '/extension/lib/score.js';
+import { splitHost } from '/extension/lib/address.js';
 import { describeSigns, describeAge } from '/extension/lib/signs.js';
 import { BRANDLIKE_SITES, HIGHER_BAR_SITES } from '/extension/data/popular.js';
 
@@ -18,6 +19,26 @@ test('score: the fake Francesca\'s closing sale is amber', () => {
   eq(ids(r), ['brandAddress', 'claimsBrand', 'closingSale', 'missingSome']);
   eq([r.amber, r.points], [true, 8]);
   eq([r.signs[0].brand, r.signs[0].site], ["Francesca's", 'francescas.com']);
+});
+
+test('score: no single sign is worth enough, and only deception can carry a caution', () => {
+  for (const [id, [points]] of Object.entries(SIGNS)) ok(points < AMBER.points, id);
+});
+
+test('score: a shop on a popular platform is checked like any other', () => {
+  for (const platform of ['gumroad.com', 'booth.pm', 'tumblr.com', 'myshopify.com', 'blogspot.com', 'github.io']) {
+    ok(!isWellKnown(splitHost(`some-shop.${platform}`).domain), platform);
+    const fake = score(`francescas-sale.${platform}`, { claims: ["Francesca's"], deep: 10, discounts: 10, phone: false, street: false, company: false });
+    ok(fake.amber, platform);
+  }
+  const honest = score('anna-knits.gumroad.com', { claims: ['Anna Knits', 'Gumroad'], phone: false, street: false, company: false, deadSocial: 2 });
+  eq([honest.amber, ids(honest)], [false, ['missingAll', 'deadSocial']], 'naming the platform is not a sign');
+});
+
+test('score: the red page can say which brand a listed address borrows', () => {
+  eq(describeSigns(addressSigns('francescasonlinesale.com'), (key, ...subs) => [key, ...subs].join('|')).lines, ["signBrandAddress|Francesca's|francescas.com"]);
+  eq(addressSigns('some-scam.example'), []);
+  eq(addressSigns('cheap-things.shop'), [], 'a cheap ending is no reason to mention');
 });
 
 test('score: the same page on francescas.com is never amber', () => {

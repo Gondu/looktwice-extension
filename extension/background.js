@@ -17,7 +17,7 @@ import { parseList, decideUpdate } from './lib/listparse.js';
 import { buildRules, allowRules, reminderMatches, ALL_RULE_IDS, RULE_IDS } from './lib/rules.js';
 import { checkMessage, senderKind } from './lib/messages.js';
 import { splitHost } from './lib/address.js';
-import { scorePage, isWellKnown } from './lib/score.js';
+import { scorePage, addressSigns, isWellKnown } from './lib/score.js';
 import { describeSigns, describeAge } from './lib/signs.js';
 import { checkLinks } from './lib/links.js';
 import { ageLookupUrl, registrationTime } from './lib/rdap.js';
@@ -574,7 +574,16 @@ const HANDLERS = {
   async 'blocked:info'(msg) {
     const check = await checkBlocked(msg);
     if (!check.ok) return check;
-    return { ok: true, host: check.host, entry: check.entry, test: check.test === true, links: checkLinks(check.entry, text), list: { name: LIST_INFO.name, homepage: LIST_INFO.homepage } };
+    const list = await state.getList();
+    return {
+      ok: true,
+      host: check.host,
+      entry: check.entry,
+      test: check.test === true,
+      links: checkLinks(check.entry, text),
+      reasons: describeSigns(addressSigns(check.host), text).lines,
+      list: { name: LIST_INFO.name, homepage: LIST_INFO.homepage, modified: list ? list.modified : 0 },
+    };
   },
 
   async 'blocked:continue'(msg, sender) {

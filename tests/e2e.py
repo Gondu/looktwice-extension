@@ -410,7 +410,10 @@ def main():
             assert focused == 'Leave this site', focused
             tab.click('Why, and how to check')
             texts = tab.texts()
-            assert 'Matching list entry: %s' % SCAM in texts, texts
+            listed = r.storage()['list']['modified']
+            day = tab.eval("new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(%d)" % listed)
+            assert 'Matching list entry: %s · List updated %s' % (SCAM, day) in texts, texts
+            assert "The web address uses the name Francesca's, but the official site is francescas.com." in texts, texts
             assert 'Opening a link shares this address with that service.' in texts
             hrefs = tab.eval("[...document.querySelectorAll('#checks a')].map(a => a.href + ' ' + a.rel + ' ' + a.target)")
             expected = ['https://transparencyreport.google.com/safe-browsing/search?url=%s noopener noreferrer _blank' % SCAM,

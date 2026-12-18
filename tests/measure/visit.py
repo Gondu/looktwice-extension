@@ -1,7 +1,7 @@
 """Optional: opens real websites with LookTwice installed and records what it does.
 
     python3 tests/measure/visit.py shops          the sites in tests/measure/shops.txt
-                                                  (also: shops-check, outlets)
+                                                  (also: shops-check, outlets, platforms)
     python3 tests/measure/visit.py popular 200    the next 200 that aren't done yet
 
 It behaves like a polite visitor: a few pages per site, no clicks, no typing,
