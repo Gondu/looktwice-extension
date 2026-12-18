@@ -7,7 +7,6 @@ No test ever reaches a real website.
 import http.server
 import json
 import os
-import re
 import socket
 import ssl
 import subprocess
@@ -25,7 +24,9 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 
 
 # Stand-ins for unlisted copies of francescas.com, all served from one folder.
 # Each test uses its own address, because LookTwice remembers flagged shops.
-COPYCAT = re.compile(r'(?:www\.)?francescas[a-z0-9-]+\.(?:com|shop)')
+def is_copycat(host):
+    name, _, ending = (host[4:] if host.startswith('www.') else host).rpartition('.')
+    return ending in ('com', 'shop') and '.' not in name and name.startswith('francescas') and name != 'francescas'
 
 
 class ListHost:
@@ -124,7 +125,7 @@ class Servers:
                 if host == 'unit.test':
                     root, rel = REPO, path.lstrip('/')
                 else:
-                    root = FOLDERS.get(host) or FOLDERS['_copycat' if COPYCAT.fullmatch(host) else '_default']
+                    root = FOLDERS.get(host) or FOLDERS['_copycat' if is_copycat(host) else '_default']
                     rel = path.strip('/') or 'index'
                     if not os.path.splitext(rel)[1]:
                         rel += '.html'
