@@ -18,13 +18,14 @@ from urllib.parse import urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 SITES = os.path.join(HERE, 'sites')
+FOLDERS = {name: os.path.join(SITES, name) for name in os.listdir(SITES)}
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
          '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain'}
 
 
 # Stand-ins for unlisted copies of francescas.com, all served from one folder.
 # Each test uses its own address, because LookTwice remembers flagged shops.
-COPYCAT = re.compile(r'(?:www\.)?francescas-?[a-z0-9-]+\.(?:com|shop)')
+COPYCAT = re.compile(r'(?:www\.)?francescas[a-z0-9-]+\.(?:com|shop)')
 
 
 class ListHost:
@@ -123,8 +124,7 @@ class Servers:
                 if host == 'unit.test':
                     root, rel = REPO, path.lstrip('/')
                 else:
-                    folder = host if os.path.isdir(os.path.join(SITES, host)) else '_copycat' if COPYCAT.fullmatch(host) else '_default'
-                    root = os.path.join(SITES, folder)
+                    root = FOLDERS.get(host) or FOLDERS['_copycat' if COPYCAT.fullmatch(host) else '_default']
                     rel = path.strip('/') or 'index'
                     if not os.path.splitext(rel)[1]:
                         rel += '.html'

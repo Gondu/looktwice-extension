@@ -89,9 +89,8 @@ test('score: popular sites and official brand sites are skipped', () => {
 
 test('score: a popular site that looks like a brand needs more than its name', () => {
   // Scam ads made the fake Francesca's one of Chrome's top million sites.
-  const sites = HIGHER_BAR_SITES().split('\n');
-  ok(sites.includes('francescasonlinesale.com'));
-  ok(!BRANDLIKE_SITES().split('\n').includes('francescasonlinesale.com'));
+  ok(new Set(HIGHER_BAR_SITES().split('\n')).has('francescasonlinesale.com'));
+  ok(!new Set(BRANDLIKE_SITES().split('\n')).has('francescasonlinesale.com'));
   const named = { claims: ["Francesca's"] };
   eq(score('francescasonlinesale.com', named).points, 5);
   eq(score('francescasonlinesale.com', named).amber, false, 'the name alone');
