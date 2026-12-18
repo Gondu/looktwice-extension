@@ -22,6 +22,12 @@ function parseModified(text) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** The moment a version such as "2026.1217.2014.00" was made. */
+function versionTime(version) {
+  const [, year, month, day, hour, minute] = /^(\d{4})\.(\d\d)(\d\d)\.(\d\d)(\d\d)/.exec(version).map(Number);
+  return Date.UTC(year, month - 1, day, hour, minute);
+}
+
 /**
  * @param {string} text the downloaded file
  * @param {{titlePrefix: string, minEntries: number, maxEntries: number, maxBytes: number, now: number}} opts
@@ -80,7 +86,9 @@ export function parseList(text, opts) {
   if (!VERSION.test(header.version ?? '')) return fail('bad-version');
   const modified = parseModified(header.modified ?? '');
   if (modified === null) return fail('bad-date');
-  if (modified > opts.now + 24 * 60 * 60 * 1000) return fail('date-in-future');
+  // A version from the future would make every later list look old.
+  const tomorrow = opts.now + 24 * 60 * 60 * 1000;
+  if (modified > tomorrow || versionTime(header.version) > tomorrow) return fail('date-in-future');
 
   const declared = /^\d{1,7}$/.test(header.count ?? '') ? Number(header.count) : NaN;
   if (!Number.isFinite(declared)) return fail('bad-count');
@@ -106,10 +114,12 @@ export function parseList(text, opts) {
  * Returns {action: 'install' | 'same' | 'hold', pendingBig}.
  */
 export function decideUpdate(parsed, current, pendingBig, now, limits) {
-  if (current && parsed.version <= current.version) return { action: 'same', pendingBig };
+  if (current && parsed.version <= current.version) return { action: 'same', pendingBig: null };
   if (current && current.count > 0) {
-    const change = Math.abs(parsed.domains.length - current.count) / current.count;
-    if (change > limits.bigChangeRatio) {
+    const old = new Set(current.domains);
+    const kept = parsed.domains.filter((d) => old.has(d)).length;
+    const changed = Math.max(parsed.domains.length, current.count) - kept; // added or removed, whichever is more
+    if (changed / current.count > limits.bigChangeRatio) {
       if (!pendingBig) return { action: 'hold', pendingBig: { firstSeenAt: now } };
       if (now - pendingBig.firstSeenAt < limits.bigChangeConfirmMs) return { action: 'hold', pendingBig };
       return { action: 'install', pendingBig: null };

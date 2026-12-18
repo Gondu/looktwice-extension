@@ -19,11 +19,13 @@ export const LIMITS = Object.freeze({
   maxBytes: 5 * 1024 * 1024, // the real file is about 170 KB
   minEntries: 2000,
   maxEntries: 100000,
-  // A change bigger than this is only accepted after it has been seen
-  // for 48 hours, so one bad upstream day can't wipe the list.
-  bigChangeRatio: 0.4,
+  // If more than this share of the list is added or removed at once, the
+  // change is only accepted after it has been seen for 48 hours, so one bad
+  // upstream day can't replace the list. In December 2026 the real list
+  // changed by 0.4% in a day and 5.4% in a week.
+  bigChangeRatio: 0.2,
   bigChangeConfirmMs: 48 * 60 * 60 * 1000,
-  maxUrlLength: 8192,
+  maxUrlLength: 2 * 1024 * 1024, // Chrome's own limit
 });
 
 export const TIMING = Object.freeze({

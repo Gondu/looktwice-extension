@@ -1,6 +1,10 @@
 // Hostname checks. Pure functions: no Chrome APIs, so they are unit tested.
 
-const LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+import { LIMITS } from './config.js';
+
+// Underscores and hyphens at the edges aren't allowed in new domain names, but
+// they work in subdomains ("my_shop.example.com").
+const LABEL = /^[a-z0-9_-]+$/;
 const TLD = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
 
 /**
@@ -18,9 +22,13 @@ export function isValidDomain(name) {
   return TLD.test(labels[labels.length - 1]);
 }
 
-/** Hostname of an http(s) URL, lowercase and without a trailing dot; otherwise null. */
+/**
+ * Hostname of an http(s) URL, lowercase and without a trailing dot; otherwise
+ * null. A subdomain may hold anything Chrome accepts, such as "a!b", so a site
+ * can't use an odd one to go unchecked.
+ */
 export function hostnameOf(url) {
-  if (typeof url !== 'string' || url.length > 8192) return null;
+  if (typeof url !== 'string' || url.length > LIMITS.maxUrlLength) return null;
   let parsed;
   try {
     parsed = new URL(url);
@@ -30,7 +38,8 @@ export function hostnameOf(url) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
   let host = parsed.hostname;
   if (host.endsWith('.')) host = host.slice(0, -1);
-  return isValidDomain(host) ? host : null;
+  const dot = host.lastIndexOf('.');
+  return dot > 0 && host.length <= 253 && TLD.test(host.slice(dot + 1)) ? host : null;
 }
 
 /**

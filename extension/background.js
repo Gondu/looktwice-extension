@@ -209,7 +209,7 @@ async function install(res, source, now) {
     return finish(meta, current, { status: 'rejected', error, source });
   }
   const decision = parsed && decideUpdate(parsed, current, meta.pendingBig, now, LIMITS);
-  if (decision) meta.pendingBig = decision.pendingBig;
+  meta.pendingBig = decision ? decision.pendingBig : null; // no new list: a big change is gone again
   if (decision?.action === 'hold') return finish(meta, current, { status: 'held', source });
   if (!decision || decision.action === 'same') {
     if (res.etag) meta.etags[url] = res.etag;
@@ -368,7 +368,7 @@ async function syncCautions() {
 function shopOf(url) {
   const host = hostnameOf(url);
   const address = host && splitHost(host);
-  return address ? { host, domain: address.domain } : null;
+  return address && isValidDomain(address.domain) ? { host, domain: address.domain } : null;
 }
 
 /** The caution for the shop in this tab, or null. */
